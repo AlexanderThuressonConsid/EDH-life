@@ -35,6 +35,7 @@ Planning. There is no app code yet. Update this file when a decision or command 
 | --- | --- | --- |
 | App | React Native with Expo | One codebase for Android and iOS, producing real installable apps |
 | Language | TypeScript, strict mode | Catches mistakes early, especially in shared game data |
+| UI | React Native Paper (Material Design 3) | Ready-made, accessible components and theming, and it works in Expo Go |
 | Sync and storage | Firebase Realtime Database | Live sync and temporary game storage in one, with no server to run |
 | Identity | Firebase Anonymous Auth | Gives each phone an ID without a sign-up; the game code is the "login" |
 | Firebase library | Firebase JS SDK | Works in Expo Go, so no custom native code is needed |
@@ -93,6 +94,21 @@ fetch the current state. The database holds only small, short-lived game session
    provides over a new dependency.
 10. **Test what matters.** Cover game logic, simultaneous changes, rejoining and security
     rules.
+
+## Code and component guidelines
+
+- **Small components with one job.** Split a component when it does several things or becomes
+  hard to read.
+- **Screens compose, components display.** Screens fetch state through hooks and pass it down.
+  Reusable components take props and callbacks, and know nothing about Firebase.
+- **Logic lives in hooks or game logic**, not in component markup.
+- **Use Paper first.** Build a custom component only when Paper has nothing suitable, such as
+  the large life counter panel. Do not add a second UI library.
+- **Style through the theme.** Colours, fonts and spacing come from one shared theme, not
+  hard-coded values. Support light and dark mode.
+- **Function components and typed props only.** Avoid `any`.
+- **Clear names over comments.** Comment on why, not what. Remove unused code.
+- **Reuse when there is real repetition**, not in advance.
 
 ## Actions that need human consent
 
