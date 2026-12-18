@@ -1,0 +1,71 @@
+# EDH-life
+
+## What this project is
+
+A mobile life counter for Magic: The Gathering, aimed at Commander (EDH) games.
+
+**Problem:** tracking life with dice is a hassle. Dice get knocked over, totals are hard to
+read across the table, and players lose track of each other's life.
+
+**Solution:** each player uses their own phone. One player creates a game and shares a short
+code, and the others join with it. When anyone changes any player's life, every phone updates.
+
+### Version 1 scope
+
+- Create a game and get a join code; join with the code and a display name
+- Up to 4 players per game
+- Starting life of 40 (the Commander default)
+- Any player in the game can change any player's life
+- Changes sync live to all phones
+- A player who loses connection or restarts the app can rejoin the same seat
+- Android first; keep the code iOS-compatible
+
+### Not in version 1
+
+Possible later additions: commander damage, poison and other counters, user accounts,
+game history, statistics, more than 4 players, other formats, card lookup.
+
+## Status
+
+Planning. There is no app code yet.
+
+## Tech stack
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| App | React Native with Expo | One codebase for Android and iOS, producing real installable apps |
+| Language | TypeScript, strict mode | Catches mistakes early, especially in shared game data |
+| UI | React Native Paper (Material Design 3) | Ready-made, accessible components and theming, and it works in Expo Go |
+| Sync and storage | Firebase Realtime Database | Live sync and temporary game storage in one, with no server to run |
+| Identity | Firebase Anonymous Auth | Gives each phone an ID without a sign-up; the game code is the "login" |
+| Firebase library | Firebase JS SDK | Works in Expo Go, so no custom native code is needed |
+| Builds | EAS Build | Builds in the cloud, including iOS builds without owning a Mac |
+| Tests | Jest, plus the Firebase Emulator | Tests game logic and security rules without touching live data |
+
+### Why a database at all
+
+Phones need a shared place to exchange changes, and a rejoining phone needs somewhere to
+fetch the current state. The database holds only small, short-lived game sessions.
+
+### Free-tier limits (checked 2026-12-15)
+
+- Firebase Spark plan: 100 simultaneous connections (about 25 full games at once), 1 GB
+  stored, about 10 GB downloaded per month. No payment method needed.
+- Cloud Functions are not available on Spark, so the design does not depend on them.
+- EAS free plan: up to 15 Android and 15 iOS builds. Use Expo Go for daily development.
+- Store publishing is not free: Google Play and Apple both charge for developer accounts.
+  An Android APK can be shared directly without a store.
+
+### Alternatives considered
+
+- **Supabase:** good, but free projects pause after a week of inactivity, and a relational
+  database is more than this needs.
+- **Cloudflare Durable Objects:** a strong fit and has a free tier, but we would write and
+  maintain our own server. First choice if we outgrow Firebase.
+- **Phone to phone (Bluetooth or local Wi-Fi):** no backend, but needs native code, is
+  unreliable between Android and iOS, and the game depends on the host's phone.
+- **React wrapped with Capacitor:** works, but React Native gives a more native feel.
+
+## Contributing
+
+Architecture principles, code guidelines and rules for AI agents are in [CLAUDE.md](CLAUDE.md).

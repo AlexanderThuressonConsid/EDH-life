@@ -1,70 +1,10 @@
-# EDH-life
+# EDH-life: rules for agents
 
-## What this project is
+The project description, scope, status and tech stack are in the README, imported here:
 
-A mobile life counter for Magic: The Gathering, aimed at Commander (EDH) games.
+@README.md
 
-**Problem:** tracking life with dice is a hassle. Dice get knocked over, totals are hard to
-read across the table, and players lose track of each other's life.
-
-**Solution:** each player uses their own phone. One player creates a game and shares a short
-code, and the others join with it. When anyone changes any player's life, every phone updates.
-
-### Version 1 scope
-
-- Create a game and get a join code; join with the code and a display name
-- Up to 4 players per game
-- Starting life of 40 (the Commander default)
-- Any player in the game can change any player's life
-- Changes sync live to all phones
-- A player who loses connection or restarts the app can rejoin the same seat
-- Android first; keep the code iOS-compatible
-
-### Not in version 1
-
-Do not build these until asked: commander damage, poison and other counters, user accounts,
-game history, statistics, more than 4 players, other formats, card lookup.
-
-## Status
-
-Planning. There is no app code yet. Update this file when a decision or command changes.
-
-## Tech stack
-
-| Part | Choice | Why |
-| --- | --- | --- |
-| App | React Native with Expo | One codebase for Android and iOS, producing real installable apps |
-| Language | TypeScript, strict mode | Catches mistakes early, especially in shared game data |
-| UI | React Native Paper (Material Design 3) | Ready-made, accessible components and theming, and it works in Expo Go |
-| Sync and storage | Firebase Realtime Database | Live sync and temporary game storage in one, with no server to run |
-| Identity | Firebase Anonymous Auth | Gives each phone an ID without a sign-up; the game code is the "login" |
-| Firebase library | Firebase JS SDK | Works in Expo Go, so no custom native code is needed |
-| Builds | EAS Build | Builds in the cloud, including iOS builds without owning a Mac |
-| Tests | Jest, plus the Firebase Emulator | Tests game logic and security rules without touching live data |
-
-### Why a database at all
-
-Phones need a shared place to exchange changes, and a rejoining phone needs somewhere to
-fetch the current state. The database holds only small, short-lived game sessions.
-
-### Free-tier limits (checked 2026-12-15)
-
-- Firebase Spark plan: 100 simultaneous connections (about 25 full games at once), 1 GB
-  stored, about 10 GB downloaded per month. No payment method needed.
-- Cloud Functions are not available on Spark, so **the design must not depend on them**.
-- EAS free plan: up to 15 Android and 15 iOS builds. Use Expo Go for daily development.
-- Store publishing is not free: Google Play and Apple both charge for developer accounts.
-  An Android APK can be shared directly without a store.
-
-### Alternatives considered
-
-- **Supabase:** good, but free projects pause after a week of inactivity, and a relational
-  database is more than this needs.
-- **Cloudflare Durable Objects:** a strong fit and has a free tier, but we would write and
-  maintain our own server. First choice if we outgrow Firebase.
-- **Phone to phone (Bluetooth or local Wi-Fi):** no backend, but needs native code, is
-  unreliable between Android and iOS, and the game depends on the host's phone.
-- **React wrapped with Capacitor:** works, but React Native gives a more native feel.
+Update the README when a decision, command or the project status changes.
 
 ## Architecture principles
 
@@ -92,7 +32,9 @@ fetch the current state. The database holds only small, short-lived game session
    stays awake during a game.
 9. **Keep it simple.** Build only what the current version needs. Prefer what Expo already
    provides over a new dependency.
-10. **Test what matters.** Cover game logic, simultaneous changes, rejoining and security
+10. **Stay within the free tier.** The design must not depend on Firebase Cloud Functions,
+    which need a paid plan.
+11. **Test what matters.** Cover game logic, simultaneous changes, rejoining and security
     rules.
 
 ## Code and component guidelines
@@ -137,7 +79,7 @@ action only, not later ones.
 **Project direction**
 - Replacing any part of the tech stack, or adding a dependency that needs native code
 - Collecting more user data, or adding analytics, ads or tracking
-- Building features outside the current scope
+- Building features outside the version 1 scope in the README
 
 **Never, even if it seems convenient**
 - Commit secrets: service account keys, signing keys, passwords or `.env` files. (The Firebase
