@@ -27,12 +27,12 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Steps 1 and 2 of 7 are done: the app starts and shows a home screen in light and dark mode.
+Steps 1 to 3 of 7 are done: the app starts and shows a home screen in light and dark mode.
 Creating, joining and playing games do not work yet.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
-3. Database security rules
+3. Database security rules, tested locally but not deployed (done)
 4. Sync
 5. Screens
 6. Live Firebase project
@@ -41,6 +41,8 @@ Creating, joining and playing games do not work yet.
 ## Development
 
 Requires Node.js 22.13+ or 24.3+, and Expo Go on a phone on the same network.
+The security rules tests also require Java 25 or later. They use a local demo project, so no
+Firebase account is needed.
 
 | Command | What it does |
 | --- | --- |
@@ -48,10 +50,12 @@ Requires Node.js 22.13+ or 24.3+, and Expo Go on a phone on the same network.
 | `npm start` | Starts the development server; scan the QR code with the phone |
 | `npm run typecheck` | Checks types |
 | `npm run lint` | Checks code style |
-| `npm test` | Runs the tests |
+| `npm test` | Runs the app and game logic tests |
+| `npm run test:rules` | Runs the security rules tests in the local Firebase Emulator |
 
 Screens live in `src/app`, where each file is a route. Other code lives in the rest of `src`,
-and tests live in `tests`.
+and tests live in `tests`. The limits in `src/game/constants.ts` are repeated in
+`database.rules.json`, so change both together.
 
 ## Tech stack
 
