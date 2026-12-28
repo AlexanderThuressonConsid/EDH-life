@@ -3,6 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 
+import { SyncProvider } from '@/sync/SyncProvider';
+import { firebaseGameSync } from '@/sync/firebase/config';
 import { themeFor } from '@/theme/theme';
 
 export default function RootLayout() {
@@ -11,12 +13,14 @@ export default function RootLayout() {
   return (
     <PaperProvider theme={theme}>
       <StatusBar style="auto" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.colors.background },
-        }}
-      />
+      <SyncProvider sync={firebaseGameSync}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.colors.background },
+          }}
+        />
+      </SyncProvider>
     </PaperProvider>
   );
 }
