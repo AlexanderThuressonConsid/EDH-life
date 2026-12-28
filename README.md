@@ -27,7 +27,31 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Planning. There is no app code yet.
+Step 1 of 7 is done: the app starts and shows a home screen in light and dark mode.
+Creating, joining and playing games do not work yet.
+
+1. Foundation: Expo, theme, linting and tests (done)
+2. Game logic
+3. Database security rules
+4. Sync
+5. Screens
+6. Live Firebase project
+7. Android build
+
+## Development
+
+Requires Node.js 22.13+ or 24.3+, and Expo Go on a phone on the same network.
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Installs dependencies |
+| `npm start` | Starts the development server; scan the QR code with the phone |
+| `npm run typecheck` | Checks types |
+| `npm run lint` | Checks code style |
+| `npm test` | Runs the tests |
+
+Screens live in `src/app`, where each file is a route. Other code lives in the rest of `src`,
+and tests live in `tests`.
 
 ## Tech stack
 
@@ -35,6 +59,7 @@ Planning. There is no app code yet.
 | --- | --- | --- |
 | App | React Native with Expo | One codebase for Android and iOS, producing real installable apps |
 | Language | TypeScript, strict mode | Catches mistakes early, especially in shared game data |
+| Navigation | Expo Router | Expo's own navigation, where each file in `src/app` is a screen |
 | UI | React Native Paper (Material Design 3) | Ready-made, accessible components and theming, and it works in Expo Go |
 | Sync and storage | Firebase Realtime Database | Live sync and temporary game storage in one, with no server to run |
 | Identity | Firebase Anonymous Auth | Gives each phone an ID without a sign-up; the game code is the "login" |
