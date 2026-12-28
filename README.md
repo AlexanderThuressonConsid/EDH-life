@@ -27,11 +27,11 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Step 1 of 7 is done: the app starts and shows a home screen in light and dark mode.
+Steps 1 and 2 of 7 are done: the app starts and shows a home screen in light and dark mode.
 Creating, joining and playing games do not work yet.
 
 1. Foundation: Expo, theme, linting and tests (done)
-2. Game logic
+2. Game logic: types, game codes and player names (done)
 3. Database security rules
 4. Sync
 5. Screens
