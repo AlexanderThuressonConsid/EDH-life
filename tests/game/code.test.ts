@@ -1,4 +1,4 @@
-import { generateGameCode, parseGameCode } from '@/game/code';
+import { formatGameCode, generateGameCode, parseGameCode } from '@/game/code';
 import { GAME_CODE_ALPHABET, GAME_CODE_LENGTH } from '@/game/constants';
 
 function bytesFrom(values: number[]) {
@@ -60,4 +60,11 @@ describe('parseGameCode', () => {
       expect(parseGameCode(input)).toBeNull();
     },
   );
+});
+
+describe('formatGameCode', () => {
+  it('splits the code into two groups that parse back to the same code', () => {
+    expect(formatGameCode('ABC234')).toBe('ABC 234');
+    expect(parseGameCode(formatGameCode('ABC234'))).toBe('ABC234');
+  });
 });

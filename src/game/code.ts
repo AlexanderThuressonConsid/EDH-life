@@ -27,3 +27,9 @@ export function parseGameCode(input: string): string | null {
     [...code].every((character) => GAME_CODE_ALPHABET.includes(character));
   return isValid ? code : null;
 }
+
+/** Splits the code in two groups, which are easier to read aloud. */
+export function formatGameCode(code: string): string {
+  const middle = GAME_CODE_LENGTH / 2;
+  return `${code.slice(0, middle)} ${code.slice(middle)}`;
+}

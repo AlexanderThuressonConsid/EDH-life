@@ -27,27 +27,32 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Steps 1 to 4 of 7 are done: the app starts and shows a home screen in light and dark mode.
-Creating, joining and playing games do not work yet.
+Steps 1 to 5 of 7 are done: games can be created, joined and played, but only against the local
+Firebase Emulator on the same network. There is no live Firebase project yet.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
 3. Database security rules, tested locally but not deployed (done)
 4. Sync, using the local Firebase Emulator (done)
-5. Screens
+5. Screens (done)
 6. Live Firebase project
 7. Android build
 
 ## Development
 
 Requires Node.js 22.13+ or 24.3+, and Expo Go on a phone on the same network.
-The emulator tests also require Java 25 or later. They use a local demo project, so no Firebase
+The emulators also require Java 25 or later. They use a local demo project, so no Firebase
 account is needed.
+
+To play during development, run `npm run emulators` and `npm start` in separate terminals. Games
+disappear when the emulator stops. Stop it before running the emulator tests, which use the same
+ports.
 
 | Command | What it does |
 | --- | --- |
 | `npm install` | Installs dependencies |
 | `npm start` | Starts the development server; scan the QR code with the phone |
+| `npm run emulators` | Starts the local Firebase Emulator for phones on the same network |
 | `npm run typecheck` | Checks types |
 | `npm run lint` | Checks code style |
 | `npm test` | Runs the app and game logic tests |

@@ -11,3 +11,6 @@ export const MAX_PLAYER_NAME_LENGTH = 20;
 export const GAME_CODE_LENGTH = 6;
 // Leaves out 0/O and 1/I/L, which are easy to mix up when read aloud or typed.
 export const GAME_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+export const SMALL_LIFE_STEP = 1;
+export const LARGE_LIFE_STEP = 5;
