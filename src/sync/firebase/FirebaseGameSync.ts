@@ -159,8 +159,9 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
   };
 }
 
-function toGame(code: string, stored: StoredGame | null): Game | null {
-  if (!stored) return null;
+function toGame(code: string, stored: Partial<StoredGame> | null): Game | null {
+  // If the game is removed while a life change waits to be sent, only that change is left here.
+  if (!stored?.createdAt || !stored.expiresAt || !stored.seats || !stored.life) return null;
   const { createdAt, expiresAt, seats, life } = stored;
   return {
     code,

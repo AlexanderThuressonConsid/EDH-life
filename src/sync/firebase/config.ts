@@ -7,27 +7,37 @@ import { connectDatabaseEmulator, getDatabase } from 'firebase/database';
 
 import { createFirebaseGameSync } from './FirebaseGameSync';
 
-const PROJECT_ID = 'demo-edh-life';
+// Not secret: every installed app contains these values. The security rules protect the data.
+const LIVE_PROJECT = {
+  apiKey: 'AIzaSyDx3E8ybnLlWQxsPfuwujRka-tTOaRkMUU',
+  authDomain: 'edh-life-b9c2b.firebaseapp.com',
+  databaseURL: 'https://edh-life-b9c2b-default-rtdb.europe-west1.firebasedatabase.app',
+  projectId: 'edh-life-b9c2b',
+  appId: '1:293628984987:web:fbfb6d5f42bc007dc4903e',
+};
+
+const EMULATOR_PROJECT = {
+  apiKey: 'demo',
+  databaseURL: 'https://demo-edh-life-default-rtdb.firebaseio.com',
+  projectId: 'demo-edh-life',
+};
 // These ports must match firebase.json.
 const AUTH_EMULATOR_PORT = 9099;
 const DATABASE_EMULATOR_PORT = 9000;
 
-// The emulators run on the same computer as the Expo development server.
-const emulatorHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? '127.0.0.1';
+// Installed apps always use the live project. Development only does so when asked to.
+const usesEmulator = __DEV__ && process.env.EXPO_PUBLIC_FIREBASE !== 'live';
 
-const app = initializeApp({
-  apiKey: 'demo',
-  projectId: PROJECT_ID,
-  databaseURL: `https://${PROJECT_ID}-default-rtdb.firebaseio.com`,
-});
-
+const app = initializeApp(usesEmulator ? EMULATOR_PROJECT : LIVE_PROJECT);
 const auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
-connectAuthEmulator(auth, `http://${emulatorHost}:${AUTH_EMULATOR_PORT}`, {
-  disableWarnings: true,
-});
-
 const database = getDatabase(app);
-connectDatabaseEmulator(database, emulatorHost, DATABASE_EMULATOR_PORT);
+
+if (usesEmulator) {
+  // The emulators run on the same computer as the Expo development server.
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? '127.0.0.1';
+  connectAuthEmulator(auth, `http://${host}:${AUTH_EMULATOR_PORT}`, { disableWarnings: true });
+  connectDatabaseEmulator(database, host, DATABASE_EMULATOR_PORT);
+}
 
 export const firebaseGameSync = createFirebaseGameSync({
   auth,

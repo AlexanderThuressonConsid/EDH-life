@@ -70,7 +70,11 @@ async function writeAsAdmin(path: string, value: unknown) {
 const expireGame = (code: string) => writeAsAdmin(`games/${code}/expiresAt`, Date.now() - 1000);
 
 /** Resolves with the first version of the game that matches. */
-function gameWhere({ sync }: Phone, code: string, matches: (game: Game) => boolean): Promise<Game> {
+function gameWhere(
+  { sync }: Pick<Phone, 'sync'>,
+  code: string,
+  matches: (game: Game) => boolean,
+): Promise<Game> {
   return new Promise((resolve, reject) => {
     const stop = sync.watchGame(
       code,
@@ -88,7 +92,7 @@ const failOnError = (error: Error) => {
   throw error;
 };
 
-const currentGame = (phone: Phone, code: string) => gameWhere(phone, code, () => true);
+const currentGame = (phone: Pick<Phone, 'sync'>, code: string) => gameWhere(phone, code, () => true);
 
 beforeAll(async () => {
   // The SDK warns about every denied write, which some of these tests expect.
@@ -262,6 +266,23 @@ describe('watching', () => {
     const code = await sync.createGame('Anna');
     await expireGame(code);
     await expect(currentGame(await startPhone(), code)).rejects.toThrow();
+  });
+
+  it('reports a game as missing if it is removed while a change waits to be sent', async () => {
+    const { sync, database } = await startPhone();
+    const code = await sync.createGame('Anna');
+    const seen: (Game | null)[] = [];
+    const stop = sync.watchGame(code, (game) => seen.push(game), failOnError);
+    await currentGame({ sync }, code);
+
+    goOffline(database);
+    const change = sync.changeLife(code, 0, -1);
+    await writeAsAdmin(`games/${code}`, null);
+    goOnline(database);
+
+    await expect(change).rejects.toThrow();
+    expect(seen.at(-1)).toBeNull();
+    stop();
   });
 
   it('reports when the connection is lost and restored', async () => {

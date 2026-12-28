@@ -42,7 +42,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:emulator": "firebase emulators:exec --only auth,database --project demo-edh-life \"jest --config jest.emulator.config.js\"",
-    "emulators": "firebase emulators:start --only auth,database --project demo-edh-life --config firebase.phone.json"
+    "emulators": "firebase emulators:start --only auth,database --project demo-edh-life --config firebase.phone.json",
+    "start:live": "EXPO_PUBLIC_FIREBASE=live expo start"
   },
   "private": true,
   "jest": {

@@ -27,15 +27,16 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Steps 1 to 5 of 7 are done: games can be created, joined and played, but only against the local
-Firebase Emulator on the same network. There is no live Firebase project yet.
+Steps 1 to 6 of 7 are done: games can be created, joined and played, both against the local Firebase
+Emulator and against the live Firebase project `edh-life-b9c2b`, where the security rules are
+deployed.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
-3. Database security rules, tested locally but not deployed (done)
+3. Database security rules (done)
 4. Sync, using the local Firebase Emulator (done)
 5. Screens (done)
-6. Live Firebase project
+6. Live Firebase project (done)
 7. Android build
 
 ## Development
@@ -52,6 +53,7 @@ ports.
 | --- | --- |
 | `npm install` | Installs dependencies |
 | `npm start` | Starts the development server; scan the QR code with the phone |
+| `npm run start:live` | Starts the development server, with the app using the live Firebase project |
 | `npm run emulators` | Starts the local Firebase Emulator for phones on the same network |
 | `npm run typecheck` | Checks types |
 | `npm run lint` | Checks code style |
@@ -61,6 +63,9 @@ ports.
 Screens live in `src/app`, where each file is a route. Other code lives in the rest of `src`,
 and tests live in `tests`. The limits in `src/game/constants.ts` are repeated in
 `database.rules.json`, so change both together.
+
+The live project has the alias `live`. After changing and testing the security rules, deploy them
+with `npx firebase deploy --only database --project live`.
 
 ## Tech stack
 
