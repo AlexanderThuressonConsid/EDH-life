@@ -27,9 +27,9 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Steps 1 to 6 of 7 are done: games can be created, joined and played, both against the local Firebase
-Emulator and against the live Firebase project `edh-life-b9c2b`, where the security rules are
-deployed.
+All 7 steps of version 1 are done. The Android app is built and works on a phone, using the live
+Firebase project `edh-life-b9c2b`, where the security rules are deployed. It is shared as an APK and
+is not published on Google Play.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
@@ -37,7 +37,7 @@ deployed.
 4. Sync, using the local Firebase Emulator (done)
 5. Screens (done)
 6. Live Firebase project (done)
-7. Android build (configured, not built yet)
+7. Android build (done)
 
 ## Development
 
