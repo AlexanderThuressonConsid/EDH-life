@@ -19,6 +19,9 @@ phone updates.
 - Starting life of 40 (the Commander default)
 - Any player in the game can change any player's life
 - Commander damage: each player records the damage they take, and sees the total from each opponent
+- Recent changes to each life total are shown for a moment
+- Players who are out (0 life, or 21 damage from one commander) are faded, but can keep playing
+- The creator can pick a random starting player, and start a rematch with the same players
 - Changes sync live to all phones
 - A player who loses connection or restarts the app can rejoin the same seat
 - Android first; keep the code iOS-compatible
@@ -37,6 +40,9 @@ is not published on Google Play.
 Choosing 2 to 6 players, claiming seats and commander damage were added on 2026-12-29. The security
 rules for them are deployed, and they are in the APK with build number 4. Older APKs keep working, but
 only show 4 seats and no commander damage.
+
+Recent changes, faded players, the random starting player and rematches are built, but not yet
+released. Deploy the security rules before sharing a new APK.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)

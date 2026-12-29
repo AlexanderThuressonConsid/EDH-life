@@ -236,6 +236,93 @@ describe('commander damage', () => {
   });
 });
 
+describe('recent changes', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const withBoLife = (life: number): Game => ({ ...exampleGame, life: [40, life, 40, 40] });
+
+  it('adds up quick changes and hides them after a while', async () => {
+    const { reportGame } = await openGame();
+    expect(screen.queryByLabelText(/changed by/)).toBeNull();
+
+    await act(async () => reportGame(withBoLife(30)));
+    await act(async () => jest.advanceTimersByTime(1500));
+    await act(async () => reportGame(withBoLife(26)));
+    expect(screen.getByLabelText('Bo changed by -7')).toHaveTextContent('−7');
+    expect(screen.queryByLabelText(/Anna changed by/)).toBeNull();
+
+    await act(async () => jest.advanceTimersByTime(2000));
+    expect(screen.getByLabelText('Bo changed by -7')).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(screen.queryByLabelText(/changed by/)).toBeNull();
+  });
+
+  it('counts the first change when the game has been open for a while', async () => {
+    const { reportGame } = await openGame();
+    await act(async () => jest.advanceTimersByTime(5000));
+    await act(async () => reportGame(withBoLife(30)));
+    expect(screen.getByLabelText('Bo changed by -3')).toBeOnTheScreen();
+    await act(async () => reportGame(withBoLife(29)));
+    expect(screen.getByLabelText('Bo changed by -4')).toBeOnTheScreen();
+  });
+
+  it('announces a rematch instead of showing it as changes', async () => {
+    const { reportGame } = await openGame();
+    await act(async () => reportGame({ ...withBoLife(40), round: 1 }));
+    expect(screen.getByText('New game. All totals are reset.')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/changed by/)).toBeNull();
+  });
+});
+
+describe('players who are out', () => {
+  it('fades their panel but still lets their life be changed', async () => {
+    const { sync } = await openGame({ ...exampleGame, life: [40, 0, 40, 40] });
+    expect(screen.getByTestId('panel Bo')).toHaveStyle({ opacity: 0.5 });
+    expect(screen.getByTestId('panel Anna')).toHaveStyle({ opacity: 1 });
+    await userEvent.press(button('Raise life for Bo'));
+    expect(sync.changeLife).toHaveBeenCalledWith('ABC234', 1, 1);
+  });
+});
+
+describe('game options', () => {
+  it('starts a rematch only after confirming', async () => {
+    const { sync } = await openGame();
+    await userEvent.press(button('Options'));
+    await userEvent.press(button('Rematch'));
+    expect(sync.startRematch).not.toHaveBeenCalled();
+    await userEvent.press(button('Reset and start'));
+    expect(sync.startRematch.mock.calls).toEqual([['ABC234', 4]]);
+  });
+
+  it('picks one of the seated players to go first', async () => {
+    const { sync } = await openGame();
+    await userEvent.press(button('Options'));
+    await userEvent.press(button('Random starting player'));
+    expect(sync.setStartingPlayer).toHaveBeenCalledTimes(1);
+    expect([0, 1]).toContain(sync.setStartingPlayer.mock.calls[0][1]);
+  });
+
+  it('shows everyone who goes first', async () => {
+    const fresh: Game = { ...exampleGame, life: [40, 40, 40, 40] };
+    const { reportGame } = await openGame(fresh, 'bo');
+    expect(screen.queryByRole('button', { name: 'Options' })).toBeNull();
+
+    await act(async () => reportGame({ ...fresh, startingPlayer: { seat: 0, rolledAt: 1 } }));
+    expect(screen.getByLabelText('Anna goes first')).toBeOnTheScreen();
+    expect(screen.getByText('Anna goes first.')).toBeOnTheScreen();
+  });
+
+  it('tells the creator when a rematch could not be started', async () => {
+    const { sync } = await openGame();
+    sync.startRematch.mockRejectedValue(new GameSyncError('offline'));
+    await userEvent.press(button('Options'));
+    await userEvent.press(button('Rematch'));
+    await userEvent.press(button('Reset and start'));
+    expect(await screen.findByText('That change could not be saved.')).toBeOnTheScreen();
+  });
+});
+
 describe('choosing a seat', () => {
   beforeEach(() =>
     jest.mocked(useLocalSearchParams).mockReturnValue({ code: 'ABC234', name: 'Cy' }),

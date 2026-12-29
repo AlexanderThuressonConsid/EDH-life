@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { findSeat } from '@/game/seats';
+import { pickRandomSeat } from '@/game/status';
 import type { Game } from '@/game/types';
 import { forgetGame } from '@/session/savedGames';
 import { useGameSync } from '@/sync/SyncProvider';
@@ -66,6 +67,12 @@ export function useGame(code: string) {
       sync
         .takeCommanderDamage(code, { own, attacker }, damage)
         .catch(() => setHasFailedChange(true));
+    },
+    startRematch: ({ seats }: Game) => {
+      sync.startRematch(code, seats.length).catch(() => setHasFailedChange(true));
+    },
+    pickStartingPlayer: (game: Game) => {
+      sync.setStartingPlayer(code, pickRandomSeat(game)).catch(() => setHasFailedChange(true));
     },
   };
 }

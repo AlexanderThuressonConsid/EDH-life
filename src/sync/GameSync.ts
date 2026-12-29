@@ -53,6 +53,12 @@ export interface GameSync {
     damage: number,
   ): Promise<void>;
 
+  /** Resets all totals but keeps the players. Only the game's creator can do this. */
+  startRematch(code: string, playerCount: number): Promise<void>;
+
+  /** Tells everyone who goes first. Only the game's creator can do this. */
+  setStartingPlayer(code: string, seat: number): Promise<void>;
+
   watchConnection(onChange: (isConnected: boolean) => void): Unsubscribe;
 
   /** Does nothing if the game is still active. */

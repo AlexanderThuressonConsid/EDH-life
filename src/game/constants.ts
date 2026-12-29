@@ -1,5 +1,7 @@
 export const PLAYER_COUNTS = [2, 3, 4, 5, 6] as const;
 export const DEFAULT_PLAYER_COUNT = 4;
+/** The creator always gets the first seat. */
+export const CREATOR_SEAT = 0;
 
 export const STARTING_LIFE = 40;
 export const MIN_LIFE = -999;

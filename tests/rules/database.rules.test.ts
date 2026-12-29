@@ -163,6 +163,8 @@ describe('creating a game', () => {
       () => ({ expiresAt: Date.now() + GAME_DURATION_MS + 5 * MINUTE_MS }),
     ],
     ['commander damage already dealt', () => ({ commanderDamage: { 0: { 1: 21 } } })],
+    ['a round already played', () => ({ round: 1 })],
+    ['a starting player', () => ({ startingPlayer: { seat: 0, rolledAt: 1 } })],
     ['extra data', () => ({ email: 'anna@example.com' })],
   ])('denies a game with %s', (_description, changes) =>
     assertFails(set(ref(as('anna'), GAME), newGame('anna', changes()))),
@@ -401,7 +403,98 @@ describe('commander damage', () => {
     'denies the value %p',
     async (value) => {
       await seedGame(['anna', 'bo']);
-      await assertFails(set(ref(as('anna'), damageTo(0, 1)), value));
+      await assertFails(set(ref(as('bo'), damageTo(1, 0)), value));
     },
   );
+});
+
+describe('rematch', () => {
+  const rematch = (playerCount: number = DEFAULT_PLAYER_COUNT) => ({
+    life: startingLives(playerCount),
+    commanderDamage: null,
+    startingPlayer: null,
+    round: increment(1),
+  });
+
+  it.each(PLAYER_COUNTS)('lets the creator reset a game for %d, again and again', async (count) => {
+    await seedGame(['anna', 'bo'], { playerCount: count });
+    const anna = as('anna');
+    for (const round of [1, 2]) {
+      await assertSucceeds(set(ref(as('bo'), `${GAME}/life/1`), increment(-9)));
+      await assertSucceeds(set(ref(as('bo'), `${GAME}/commanderDamage/1/0`), increment(9)));
+      await assertSucceeds(set(ref(anna, `${GAME}/startingPlayer`), { seat: 1, rolledAt: 5 }));
+      await assertSucceeds(update(ref(anna, GAME), rematch(count)));
+      expect(await readStored(GAME)).toMatchObject({
+        life: Array(count).fill(STARTING_LIFE),
+        seats: [{ id: 'anna' }, { id: 'bo' }],
+        round,
+      });
+      expect(await readStored(`${GAME}/commanderDamage`)).toBeNull();
+      expect(await readStored(`${GAME}/startingPlayer`)).toBeNull();
+    }
+  });
+
+  it('denies everyone but the creator', async () => {
+    await seedGame(['anna', 'bo']);
+    await set(ref(as('bo'), `${GAME}/commanderDamage/1/0`), 5);
+    await assertFails(update(ref(as('bo'), GAME), rematch()));
+    await assertFails(update(ref(as('cy'), GAME), rematch()));
+    await assertFails(update(ref(signedOut(), GAME), rematch()));
+    await assertFails(remove(ref(as('bo'), `${GAME}/commanderDamage`)));
+    await assertFails(set(ref(as('bo'), `${GAME}/round`), increment(1)));
+  });
+
+  it('denies resetting to anything but the starting life of every seat', async () => {
+    await seedGame(['anna', 'bo']);
+    const life = ref(as('anna'), `${GAME}/life`);
+    await assertFails(set(life, { ...startingLives(), 1: 1 }));
+    await assertFails(set(life, startingLives(3)));
+    await assertFails(set(life, startingLives(5)));
+    await assertFails(remove(life));
+  });
+
+  it('denies the creator changing the commander damage of others', async () => {
+    await seedGame(['anna', 'bo', 'cy']);
+    await set(ref(as('bo'), `${GAME}/commanderDamage/1/0`), 5);
+    await assertFails(set(ref(as('anna'), `${GAME}/commanderDamage`), { 1: { 0: 21 } }));
+    await assertFails(set(ref(as('anna'), `${GAME}/commanderDamage/1/0`), increment(1)));
+  });
+
+  it('only counts rounds upwards, one at a time', async () => {
+    await seedGame(['anna']);
+    const round = ref(as('anna'), `${GAME}/round`);
+    await assertFails(set(round, 2));
+    await assertSucceeds(set(round, 1));
+    await assertFails(set(round, 1));
+    await assertFails(set(round, 3));
+    await assertFails(remove(round));
+  });
+
+  it('denies an expired game', async () => {
+    await seedGame(['anna'], { expired: true });
+    await assertFails(update(ref(as('anna'), GAME), rematch()));
+  });
+});
+
+describe('starting player', () => {
+  const pick = (id: string, value: unknown) =>
+    set(ref(as(id), `${GAME}/startingPlayer`), value);
+
+  beforeEach(() => seedGame(['anna', 'bo']));
+
+  it('lets only the creator pick', async () => {
+    await assertSucceeds(pick('anna', { seat: 1, rolledAt: 5 }));
+    await assertFails(pick('bo', { seat: 1, rolledAt: 6 }));
+    await assertFails(pick('cy', { seat: 1, rolledAt: 6 }));
+  });
+
+  it.each([
+    [{ seat: 2, rolledAt: 5 }],
+    [{ seat: 9, rolledAt: 5 }],
+    [{ seat: '1', rolledAt: 5 }],
+    [{ seat: 1 }],
+    [{ seat: 1, rolledAt: 'now' }],
+    [{ seat: 1, rolledAt: 5, extra: true }],
+    [1],
+  ])('denies %p', (value) => assertFails(pick('anna', value)));
 });

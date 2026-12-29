@@ -1,4 +1,4 @@
-import { signInAnonymously, type Auth } from 'firebase/auth';
+import { signInAnonymously, type Auth, type User } from 'firebase/auth';
 import {
   get,
   increment,
@@ -8,6 +8,7 @@ import {
   runTransaction,
   serverTimestamp,
   set,
+  update,
   type Database,
 } from 'firebase/database';
 
@@ -20,8 +21,10 @@ import { GameSyncError, type GameSync } from '../GameSync';
 
 const CONNECTION_TIMEOUT_MS = 10 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
+const INVALID_PLAYER_CODES = ['auth/invalid-refresh-token', 'auth/user-token-expired'];
 
-type StoredGame = Pick<Game, 'createdAt' | 'expiresAt' | 'life'> & {
+type StoredGame = Pick<Game, 'createdAt' | 'expiresAt' | 'life'> &
+  Partial<Pick<Game, 'round' | 'startingPlayer'>> & {
   seats: Partial<Record<number, Player>>;
   /** Only has the pairs of seats that have dealt damage. */
   commanderDamage?: Partial<Record<number, Partial<Record<number, number>>>>;
@@ -48,7 +51,11 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
 
   async function signInOnce(): Promise<string> {
     await auth.authStateReady();
-    if (auth.currentUser) return auth.currentUser.uid;
+    if (auth.currentUser) {
+      if (await isStillValid(auth.currentUser)) return auth.currentUser.uid;
+      // Otherwise Firebase returns the same anonymous player again.
+      await auth.signOut();
+    }
     try {
       return (await signInAnonymously(auth)).user.uid;
     } catch (error) {
@@ -94,7 +101,7 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
           createdAt: serverTimestamp(),
           expiresAt: (await estimateServerTime()) + GAME_DURATION_MS,
           seats: { 0: { id, name: playerName } },
-          life: Array.from({ length: playerCount }, () => STARTING_LIFE),
+          life: startingLives(playerCount),
         });
         return code;
       } catch (error) {
@@ -172,6 +179,22 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
       ]);
     },
 
+    async startRematch(code, playerCount) {
+      // While offline it could wait for long, and then wipe totals the others have moved on with.
+      await waitForConnection();
+      await update(gameRef(code), {
+        life: startingLives(playerCount),
+        commanderDamage: null,
+        startingPlayer: null,
+        round: increment(1),
+      });
+    },
+
+    async setStartingPlayer(code, seat) {
+      await waitForConnection();
+      await set(ref(database, `games/${code}/startingPlayer`), { seat, rolledAt: Date.now() });
+    },
+
     async removeExpiredGame(code) {
       await signIn();
       try {
@@ -183,10 +206,13 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
   };
 }
 
+const startingLives = (playerCount: number): number[] =>
+  Array.from({ length: playerCount }, () => STARTING_LIFE);
+
 function toGame(code: string, stored: Partial<StoredGame> | null): Game | null {
   // If the game is removed while a life change waits to be sent, only that change is left here.
   if (!stored?.createdAt || !stored.expiresAt || !stored.seats || !stored.life) return null;
-  const { createdAt, expiresAt, seats, life, commanderDamage } = stored;
+  const { createdAt, expiresAt, seats, life, commanderDamage, round, startingPlayer } = stored;
   return {
     code,
     createdAt,
@@ -197,7 +223,22 @@ function toGame(code: string, stored: Partial<StoredGame> | null): Game | null {
     commanderDamage: life.map((_, own) =>
       life.map((_, attacker) => commanderDamage?.[own]?.[attacker] ?? 0),
     ),
+    round: round ?? 0,
+    startingPlayer: startingPlayer ?? null,
   };
+}
+
+/**
+ * Without this, a phone whose player has been deleted could never connect again.
+ * Other failures, such as being offline, must not cost the player their seat.
+ */
+async function isStillValid(user: User): Promise<boolean> {
+  try {
+    await user.getIdToken();
+    return true;
+  } catch (error) {
+    return !INVALID_PLAYER_CODES.some((code) => hasCode(error, code));
+  }
 }
 
 function hasCode(error: unknown, code: string): boolean {

@@ -1,10 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 
+import { findStartingSeat, isOut } from '@/game/status';
 import type { Game, Player } from '@/game/types';
 import { useCommanderMode } from '@/hooks/useCommanderMode';
 import { useAppTheme } from '@/theme/theme';
 
 import { AttackerButton } from './AttackerButton';
+import { Badge } from './Badge';
 import { CommanderButton } from './CommanderButton';
 import { CommanderDamageBadge } from './CommanderDamageBadge';
 import { LifePanel } from './LifePanel';
@@ -28,6 +30,12 @@ export function LifeGrid({ game, ownSeat, onChangeLife, onCommanderDamage }: Lif
   const otherSeats = game.seats.map((_, seat) => seat).filter((seat) => seat !== ownSeat);
   const columns = otherSeats.length > MAX_FULL_WIDTH_OPPONENTS ? 2 : 1;
   const damageTaken = game.commanderDamage[ownSeat];
+  const startingSeat = findStartingSeat(game);
+
+  const renderStartingBadge = (seat: number) =>
+    seat === startingSeat && (
+      <Badge label="1st" accessibilityLabel={`${game.seats[seat]?.name} goes first`} />
+    );
 
   const renderOpponent = (seat: number, player: Player) => (
     <LifePanel
@@ -37,11 +45,14 @@ export function LifeGrid({ game, ownSeat, onChangeLife, onCommanderDamage }: Lif
       isOwn={false}
       isNarrow={columns > 1}
       isHighlighted={isActive && (attacker === null || attacker === seat)}
-      isDimmed={attacker !== null && attacker !== seat}
+      isDimmed={isActive ? attacker !== null && attacker !== seat : isOut(game, seat)}
       badge={
-        damageTaken[seat] > 0 && (
-          <CommanderDamageBadge attackerName={player.name} damage={damageTaken[seat]} />
-        )
+        <>
+          {renderStartingBadge(seat)}
+          {damageTaken[seat] > 0 && (
+            <CommanderDamageBadge attackerName={player.name} damage={damageTaken[seat]} />
+          )}
+        </>
       }
       onChange={isActive ? undefined : (change) => onChangeLife(seat, change)}
     >
@@ -82,6 +93,8 @@ export function LifeGrid({ game, ownSeat, onChangeLife, onCommanderDamage }: Lif
           life={game.life[ownSeat]}
           isOwn
           isNarrow={false}
+          isDimmed={isOut(game, ownSeat)}
+          badge={renderStartingBadge(ownSeat)}
           note={isActive ? commanderNote : null}
           onChange={isActive && attacker === null ? undefined : changeOwnLife}
         >
