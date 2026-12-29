@@ -37,7 +37,7 @@ deployed.
 4. Sync, using the local Firebase Emulator (done)
 5. Screens (done)
 6. Live Firebase project (done)
-7. Android build
+7. Android build (configured, not built yet)
 
 ## Development
 
@@ -66,6 +66,9 @@ and tests live in `tests`. The limits in `src/game/constants.ts` are repeated in
 
 The live project has the alias `live`. After changing and testing the security rules, deploy them
 with `npx firebase deploy --only database --project live`.
+
+The `preview` profile in `eas.json` builds an APK that can be shared directly. Each build counts
+towards the monthly free quota: `npx eas-cli build --platform android --profile preview`.
 
 ## Tech stack
 
