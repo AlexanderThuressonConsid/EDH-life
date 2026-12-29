@@ -1,45 +1,49 @@
 import { useState } from 'react';
 
+import type { PlayerCount } from '@/game/types';
 import { saveGame } from '@/session/savedGames';
-import { GameSyncError, type GameSyncErrorReason } from '@/sync/GameSync';
 import { useGameSync } from '@/sync/SyncProvider';
 
-const ERROR_MESSAGES: Record<GameSyncErrorReason, string> = {
-  offline: 'No connection. Check your internet and try again.',
-  gameNotFound: 'No active game has that code.',
-  gameFull: 'That game is full.',
-};
+import { errorMessageFor } from './errorMessage';
 
-export function useStartGame(onStarted: (code: string) => void) {
+interface StartGameCallbacks {
+  /** The player has a seat, so the game can be shown. */
+  onSeated: (code: string) => void;
+  /** The game has a free seat for the player to claim. */
+  onChooseSeat: (code: string, playerName: string) => void;
+}
+
+export function useStartGame({ onSeated, onChooseSeat }: StartGameCallbacks) {
   const sync = useGameSync();
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function start(action: () => Promise<string>) {
+  async function start(action: () => Promise<void>) {
     setIsStarting(true);
     setError(null);
     try {
-      const code = await action();
-      await saveGame(code);
-      onStarted(code);
+      await action();
     } catch (cause) {
-      setError(
-        cause instanceof GameSyncError
-          ? ERROR_MESSAGES[cause.reason]
-          : 'Something went wrong. Try again.',
-      );
+      setError(errorMessageFor(cause));
     }
     setIsStarting(false);
+  }
+
+  async function openSaved(code: string) {
+    await saveGame(code);
+    onSeated(code);
   }
 
   return {
     isStarting,
     error,
-    createGame: (playerName: string) => start(() => sync.createGame(playerName)),
+    createGame: (playerName: string, playerCount: PlayerCount) =>
+      start(async () => openSaved(await sync.createGame(playerName, playerCount))),
     joinGame: (code: string, playerName: string) =>
       start(async () => {
-        await sync.joinGame(code, playerName);
-        return code;
+        const ownSeat = await sync.findOwnSeat(code);
+        if (ownSeat === null) onChooseSeat(code, playerName);
+        else await openSaved(code);
       }),
   };
 }

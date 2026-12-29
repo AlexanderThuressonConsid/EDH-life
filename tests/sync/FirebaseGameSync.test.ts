@@ -16,7 +16,7 @@ import {
 } from 'firebase/database';
 
 import { parseGameCode } from '@/game/code';
-import { GAME_CODE_ALPHABET, GAME_DURATION_MS, STARTING_LIFE } from '@/game/constants';
+import { GAME_CODE_ALPHABET, GAME_DURATION_MS, PLAYER_COUNTS, STARTING_LIFE } from '@/game/constants';
 import type { Game } from '@/game/types';
 import type { GameSync } from '@/sync/GameSync';
 import { createFirebaseGameSync } from '@/sync/firebase/FirebaseGameSync';
@@ -98,7 +98,7 @@ beforeAll(async () => {
   // The SDK warns about every denied write, which some of these tests expect.
   setLogLevel('silent');
   // The first connection to a newly started emulator can take several seconds.
-  await (await startPhone()).sync.createGame('Warm-up');
+  await (await startPhone()).sync.createGame('Warm-up', 4);
 }, EMULATOR_START_TIMEOUT_MS);
 
 afterEach(() => writeAsAdmin('games', null));
@@ -115,16 +115,24 @@ afterAll(() =>
 describe('createGame', () => {
   it('creates a game with the creator in the first seat', async () => {
     const anna = await startPhone();
-    const code = await anna.sync.createGame('Anna');
+    const code = await anna.sync.createGame('Anna', 4);
 
     expect(parseGameCode(code)).toBe(code);
     const game = await currentGame(anna, code);
     expect(game).toMatchObject({
       code,
-      seats: { 0: { id: await anna.sync.signIn(), name: 'Anna' }, 1: null, 2: null, 3: null },
-      life: { 0: STARTING_LIFE, 1: STARTING_LIFE, 2: STARTING_LIFE, 3: STARTING_LIFE },
+      seats: [{ id: await anna.sync.signIn(), name: 'Anna' }, null, null, null],
+      life: [STARTING_LIFE, STARTING_LIFE, STARTING_LIFE, STARTING_LIFE],
     });
     expect(Math.abs(game.expiresAt - game.createdAt - GAME_DURATION_MS)).toBeLessThan(5000);
+  });
+
+  it.each(PLAYER_COUNTS)('creates a game with %d seats', async (playerCount) => {
+    const anna = await startPhone();
+    const code = await anna.sync.createGame('Anna', playerCount);
+    const game = await currentGame(anna, code);
+    expect(game.seats).toHaveLength(playerCount);
+    expect(game.life).toEqual(Array(playerCount).fill(STARTING_LIFE));
   });
 
   it('picks a new code when the first one is taken', async () => {
@@ -132,67 +140,122 @@ describe('createGame', () => {
     const randomBytes = (count: number) => Uint8Array.from(bytes.splice(0, count));
     const phone = await startPhone({ randomBytes });
 
-    expect(await phone.sync.createGame('Anna')).toBe(GAME_CODE_ALPHABET[0].repeat(6));
-    expect(await phone.sync.createGame('Anna')).toBe(GAME_CODE_ALPHABET[1].repeat(6));
+    expect(await phone.sync.createGame('Anna', 4)).toBe(GAME_CODE_ALPHABET[0].repeat(6));
+    expect(await phone.sync.createGame('Anna', 4)).toBe(GAME_CODE_ALPHABET[1].repeat(6));
   });
 });
 
-describe('joinGame', () => {
-  it('works while something else is watching the connection', async () => {
+describe('findOwnSeat', () => {
+  it('returns null while there is a seat to claim, and then the claimed seat', async () => {
     const anna = await startPhone();
     const bo = await startPhone();
-    const code = await anna.sync.createGame('Anna');
-    await new Promise<void>((resolve) => {
-      bo.sync.watchConnection((isConnected) => isConnected && resolve());
-    });
+    const code = await anna.sync.createGame('Anna', 3);
 
-    await bo.sync.joinGame(code, 'Bo');
-    expect((await currentGame(anna, code)).seats[1]?.name).toBe('Bo');
+    expect(await anna.sync.findOwnSeat(code)).toBe(0);
+    expect(await bo.sync.findOwnSeat(code)).toBeNull();
+    await bo.sync.claimSeat(code, 2, 'Bo');
+    expect(await bo.sync.findOwnSeat(code)).toBe(2);
   });
 
-  it('gives players who join at the same time separate seats, and refuses a fifth', async () => {
-    const [anna, ...others] = await Promise.all(Array.from({ length: 5 }, () => startPhone()));
-    const code = await anna.sync.createGame('Anna');
+  it('refuses a full game, except for its own players', async () => {
+    const [anna, bo, cy] = await Promise.all([startPhone(), startPhone(), startPhone()]);
+    const code = await anna.sync.createGame('Anna', 2);
+    await bo.sync.claimSeat(code, 1, 'Bo');
 
-    const results = await Promise.allSettled(
-      others.map(({ sync }, index) => sync.joinGame(code, `Player ${index}`)),
-    );
-
-    const refused = results.filter((result) => result.status === 'rejected');
-    expect(refused).toHaveLength(1);
-    expect(refused[0].reason).toMatchObject({ reason: 'gameFull' });
-    const { seats } = await currentGame(anna, code);
-    expect(new Set(Object.values(seats).map((player) => player?.id)).size).toBe(4);
-    expect(Object.values(seats)).not.toContain(null);
+    await expect(cy.sync.findOwnSeat(code)).rejects.toMatchObject({ reason: 'gameFull' });
+    expect(await bo.sync.findOwnSeat(code)).toBe(1);
   });
 
   it('refuses unknown and expired games', async () => {
     const anna = await startPhone();
     const bo = await startPhone();
-    await expect(bo.sync.joinGame('ZZZZZZ', 'Bo')).rejects.toMatchObject({
-      reason: 'gameNotFound',
-    });
+    await expect(bo.sync.findOwnSeat('ZZZZZZ')).rejects.toMatchObject({ reason: 'gameNotFound' });
 
-    const code = await anna.sync.createGame('Anna');
+    const code = await anna.sync.createGame('Anna', 4);
     await expireGame(code);
-    await expect(bo.sync.joinGame(code, 'Bo')).rejects.toMatchObject({ reason: 'gameNotFound' });
+    await expect(bo.sync.findOwnSeat(code)).rejects.toMatchObject({ reason: 'gameNotFound' });
   });
 
   it('gives a returning player the same seat and the current totals', async () => {
     const anna = await startPhone();
     const bo = await startPhone();
-    const code = await anna.sync.createGame('Anna');
-    await bo.sync.joinGame(code, 'Bo');
+    const code = await anna.sync.createGame('Anna', 6);
+    await bo.sync.claimSeat(code, 4, 'Bo');
     goOffline(bo.database);
-    await anna.sync.changeLife(code, 1, -7);
+    await anna.sync.changeLife(code, 4, -7);
 
     const restarted = await startPhone({ user: bo.auth.currentUser });
-    await restarted.sync.joinGame(code, 'New name');
+    expect(await restarted.sync.findOwnSeat(code)).toBe(4);
+    expect((await currentGame(restarted, code)).life[4]).toBe(STARTING_LIFE - 7);
+  });
+});
 
-    const game = await currentGame(restarted, code);
-    expect(game.seats[1]).toEqual({ id: await bo.sync.signIn(), name: 'Bo' });
-    expect(game.seats[2]).toBeNull();
-    expect(game.life[1]).toBe(STARTING_LIFE - 7);
+describe('claimSeat', () => {
+  it('takes the chosen seat while the game and connection are being watched', async () => {
+    const anna = await startPhone();
+    const bo = await startPhone();
+    const code = await anna.sync.createGame('Anna', 4);
+    await new Promise<void>((resolve) => {
+      bo.sync.watchConnection((isConnected) => isConnected && resolve());
+    });
+    await bo.sync.signIn();
+    const stop = bo.sync.watchGame(code, () => {}, failOnError);
+    await currentGame(bo, code);
+
+    await bo.sync.claimSeat(code, 3, 'Bo');
+    const { seats } = await currentGame(anna, code);
+    expect(seats.map((player) => player?.name)).toEqual(['Anna', undefined, undefined, 'Bo']);
+    stop();
+  });
+
+  it('gives a contested seat to one player and never shows the others as seated', async () => {
+    const [anna, ...others] = await Promise.all(Array.from({ length: 5 }, () => startPhone()));
+    const code = await anna.sync.createGame('Anna', 6);
+    const seenNames = await Promise.all(
+      others.map(async (phone) => {
+        await phone.sync.signIn();
+        const names = new Set<string>();
+        phone.sync.watchGame(
+          code,
+          (game) => game?.seats[1] && names.add(game.seats[1].name),
+          failOnError,
+        );
+        await currentGame(phone, code);
+        return names;
+      }),
+    );
+
+    const results = await Promise.allSettled(
+      others.map(({ sync }, index) => sync.claimSeat(code, 1, `Player ${index}`)),
+    );
+
+    const refused = results.filter((result) => result.status === 'rejected');
+    expect(refused).toHaveLength(3);
+    for (const { reason } of refused) expect(reason).toMatchObject({ reason: 'seatTaken' });
+    const winner = `Player ${results.findIndex((result) => result.status === 'fulfilled')}`;
+    for (const names of seenNames) expect([...names]).toEqual([winner]);
+  });
+
+  it('keeps the seat and name of a player who already has one', async () => {
+    const anna = await startPhone();
+    const bo = await startPhone();
+    const code = await anna.sync.createGame('Anna', 4);
+    await bo.sync.claimSeat(code, 1, 'Bo');
+    await bo.sync.claimSeat(code, 2, 'New name');
+
+    const { seats } = await currentGame(anna, code);
+    expect(seats[1]).toEqual({ id: await bo.sync.signIn(), name: 'Bo' });
+    expect(seats[2]).toBeNull();
+  });
+
+  it('refuses a game that has expired', async () => {
+    const anna = await startPhone();
+    const bo = await startPhone();
+    const code = await anna.sync.createGame('Anna', 4);
+    await expireGame(code);
+    await expect(bo.sync.claimSeat(code, 1, 'Bo')).rejects.toMatchObject({
+      reason: 'gameNotFound',
+    });
   });
 });
 
@@ -200,8 +263,8 @@ describe('changeLife', () => {
   it('counts every change from several phones at once', async () => {
     const anna = await startPhone();
     const bo = await startPhone();
-    const code = await anna.sync.createGame('Anna');
-    await bo.sync.joinGame(code, 'Bo');
+    const code = await anna.sync.createGame('Anna', 4);
+    await bo.sync.claimSeat(code, 1, 'Bo');
 
     await Promise.all(
       Array.from({ length: 10 }).flatMap(() => [
@@ -219,8 +282,8 @@ describe('changeLife', () => {
   it('shows changes at once while offline and sends them on reconnect', async () => {
     const anna = await startPhone();
     const bo = await startPhone();
-    const code = await anna.sync.createGame('Anna');
-    await bo.sync.joinGame(code, 'Bo');
+    const code = await anna.sync.createGame('Anna', 4);
+    await bo.sync.claimSeat(code, 1, 'Bo');
 
     let shown: number | undefined;
     const stop = anna.sync.watchGame(code, (game) => (shown = game?.life[0]), failOnError);
@@ -241,7 +304,7 @@ describe('changeLife', () => {
   it('rolls back a change that is refused', async () => {
     const anna = await startPhone();
     const outsider = await startPhone();
-    const code = await anna.sync.createGame('Anna');
+    const code = await anna.sync.createGame('Anna', 4);
     await outsider.sync.signIn();
 
     let shown: number | undefined;
@@ -255,6 +318,36 @@ describe('changeLife', () => {
   });
 });
 
+describe('takeCommanderDamage', () => {
+  it('starts at zero and keeps life and damage together, also while offline', async () => {
+    const anna = await startPhone();
+    const bo = await startPhone();
+    const code = await anna.sync.createGame('Anna', 3);
+    await bo.sync.claimSeat(code, 2, 'Bo');
+    const none = [0, 0, 0];
+    expect((await currentGame(bo, code)).commanderDamage).toEqual([none, none, none]);
+
+    let shown: Game | null = null;
+    const stop = bo.sync.watchGame(code, (game) => (shown = game), failOnError);
+    await currentGame(bo, code);
+    goOffline(bo.database);
+    const seats = { own: 2, attacker: 0 };
+    const changes = [
+      bo.sync.takeCommanderDamage(code, seats, 1),
+      bo.sync.takeCommanderDamage(code, seats, 1),
+      bo.sync.takeCommanderDamage(code, seats, -1),
+    ];
+    expect(shown).toMatchObject({ life: [40, 40, 39], commanderDamage: [none, none, [1, 0, 0]] });
+
+    await anna.sync.changeLife(code, 2, -5);
+    goOnline(bo.database);
+    await Promise.all(changes);
+    const game = await gameWhere(anna, code, ({ life }) => life[2] === STARTING_LIFE - 6);
+    expect(game.commanderDamage).toEqual([none, none, [1, 0, 0]]);
+    stop();
+  });
+});
+
 describe('watching', () => {
   it('reports a missing game as null and an expired game as an error', async () => {
     const { sync } = await startPhone();
@@ -263,14 +356,14 @@ describe('watching', () => {
       sync.watchGame('ZZZZZZ', (game) => (game === null ? resolve() : reject()), reject);
     });
 
-    const code = await sync.createGame('Anna');
+    const code = await sync.createGame('Anna', 4);
     await expireGame(code);
     await expect(currentGame(await startPhone(), code)).rejects.toThrow();
   });
 
   it('reports a game as missing if it is removed while a change waits to be sent', async () => {
     const { sync, database } = await startPhone();
-    const code = await sync.createGame('Anna');
+    const code = await sync.createGame('Anna', 4);
     const seen: (Game | null)[] = [];
     const stop = sync.watchGame(code, (game) => seen.push(game), failOnError);
     await currentGame({ sync }, code);
@@ -303,7 +396,7 @@ describe('watching', () => {
 describe('removeExpiredGame', () => {
   it('removes expired games but leaves active ones', async () => {
     const anna = await startPhone();
-    const code = await anna.sync.createGame('Anna');
+    const code = await anna.sync.createGame('Anna', 4);
     await anna.sync.removeExpiredGame(code);
     expect(await currentGame(anna, code)).not.toBeNull();
 

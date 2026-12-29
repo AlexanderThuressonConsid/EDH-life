@@ -10,12 +10,16 @@ import { lightTheme, type AppTheme } from '@/theme/theme';
 
 export const OWN_ID = 'anna';
 
+export const noCommanderDamage = (playerCount: number): number[][] =>
+  Array.from({ length: playerCount }, () => Array(playerCount).fill(0));
+
 export const exampleGame: Game = {
   code: 'ABC234',
   createdAt: 0,
   expiresAt: 1,
-  seats: { 0: { id: OWN_ID, name: 'Anna' }, 1: { id: 'bo', name: 'Bo' }, 2: null, 3: null },
-  life: { 0: 40, 1: 33, 2: 40, 3: 40 },
+  seats: [{ id: OWN_ID, name: 'Anna' }, { id: 'bo', name: 'Bo' }, null, null],
+  life: [40, 33, 40, 40],
+  commanderDamage: noCommanderDamage(4),
 };
 
 /** Lets a test decide what the shared storage reports. */
@@ -27,13 +31,15 @@ export function createFakeSync() {
   const sync: jest.Mocked<GameSync> = {
     signIn: jest.fn().mockResolvedValue(OWN_ID),
     createGame: jest.fn().mockResolvedValue('ABC234'),
-    joinGame: jest.fn().mockResolvedValue(undefined),
+    findOwnSeat: jest.fn().mockResolvedValue(null),
+    claimSeat: jest.fn().mockResolvedValue(undefined),
     watchGame: jest.fn((_code, onChange, onError) => {
       reportGame = onChange;
       reportError = onError;
       return () => {};
     }),
     changeLife: jest.fn().mockResolvedValue(undefined),
+    takeCommanderDamage: jest.fn().mockResolvedValue(undefined),
     watchConnection: jest.fn((onChange) => {
       reportConnection = onChange;
       return () => {};

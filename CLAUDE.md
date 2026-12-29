@@ -22,7 +22,7 @@ Update the README when a decision, command or the project status changes.
    - Only signed-in (anonymous) users have any access.
    - Games cannot be listed; a user must know the code.
    - Only players seated in a game can change its life totals.
-   - Seats are fixed slots, so a fifth player cannot join.
+   - Seats are fixed slots, one per life total set at creation, so no extra player can join.
    - Data types and value ranges are validated.
 6. **Game codes are hard to guess and easy to read aloud.** Generate them randomly, avoid
    look-alike characters (`0/O`, `1/I`), and check for collisions.

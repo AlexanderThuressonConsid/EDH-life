@@ -5,6 +5,7 @@ const layout = {
   spacing: { small: 8, medium: 16, large: 24 },
   /** Life totals must be readable from across a table. */
   lifeFontSize: { small: 56, large: 128 },
+  minTouchSize: 48,
   maxFormWidth: 480,
 } as const;
 

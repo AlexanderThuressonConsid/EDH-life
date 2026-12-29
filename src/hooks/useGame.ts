@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 
-import { SEAT_INDEXES } from '@/game/constants';
-import type { Game, SeatIndex } from '@/game/types';
+import { findSeat } from '@/game/seats';
+import type { Game } from '@/game/types';
 import { forgetGame } from '@/session/savedGames';
 import { useGameSync } from '@/sync/SyncProvider';
 
 type GameState =
   | { status: 'loading' }
   | { status: 'unavailable' }
-  | { status: 'playing'; game: Game; ownSeat: SeatIndex };
+  | { status: 'notSeated'; game: Game }
+  | { status: 'playing'; game: Game; ownSeat: number };
 
 export function useGame(code: string) {
   const sync = useGameSync();
@@ -37,9 +38,12 @@ export function useGame(code: string) {
         code,
         (game) => {
           if (!game) return handleEnded();
-          const ownSeat = SEAT_INDEXES.find((seat) => game.seats[seat]?.id === playerId);
-          if (ownSeat === undefined) return showUnavailable();
-          setState({ status: 'playing', game, ownSeat });
+          const ownSeat = findSeat(game, playerId);
+          setState(
+            ownSeat === null
+              ? { status: 'notSeated', game }
+              : { status: 'playing', game, ownSeat },
+          );
         },
         handleEnded,
       );
@@ -55,8 +59,13 @@ export function useGame(code: string) {
     state,
     hasFailedChange,
     dismissFailedChange: () => setHasFailedChange(false),
-    changeLife: (seat: SeatIndex, change: number) => {
+    changeLife: (seat: number, change: number) => {
       sync.changeLife(code, seat, change).catch(() => setHasFailedChange(true));
+    },
+    takeCommanderDamage: (own: number, attacker: number, damage: number) => {
+      sync
+        .takeCommanderDamage(code, { own, attacker }, damage)
+        .catch(() => setHasFailedChange(true));
     },
   };
 }

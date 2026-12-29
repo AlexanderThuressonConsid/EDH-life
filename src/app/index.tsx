@@ -10,11 +10,17 @@ import { useStartGame } from '@/hooks/useStartGame';
 import { useAppTheme } from '@/theme/theme';
 
 const openGame = (code: string) => router.push({ pathname: '/game/[code]', params: { code } });
+// The name goes along to the game screen, where the player claims a seat with it.
+const chooseSeat = (code: string, name: string) =>
+  router.push({ pathname: '/game/[code]', params: { code, name } });
 
 export default function HomeScreen() {
   const { spacing, maxFormWidth } = useAppTheme();
   const latestGame = useLatestGame();
-  const { isStarting, error, createGame, joinGame } = useStartGame(openGame);
+  const { isStarting, error, createGame, joinGame } = useStartGame({
+    onSeated: openGame,
+    onChooseSeat: chooseSeat,
+  });
 
   return (
     <SafeAreaView style={styles.screen}>
