@@ -6,8 +6,9 @@
         ".read": "auth != null && (!data.exists() || data.child('expiresAt').val() > now)",
 
         // Whole games can only be created, or removed or replaced once they have expired.
+        // A game has 2 to 6 life totals, without gaps, and their number decides how many seats it has.
         // The one minute of slack allows for a phone clock that is slightly ahead.
-        ".write": "auth != null && (!data.exists() || data.child('expiresAt').val() <= now) && (!newData.exists() || (newData.child('createdAt').val() === now && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 86460000 && newData.child('seats/0/id').val() === auth.uid && !newData.child('seats/1').exists() && !newData.child('seats/2').exists() && !newData.child('seats/3').exists() && newData.child('life/0').val() === 40 && newData.child('life/1').val() === 40 && newData.child('life/2').val() === 40 && newData.child('life/3').val() === 40))",
+        ".write": "auth != null && (!data.exists() || data.child('expiresAt').val() <= now) && (!newData.exists() || (newData.child('createdAt').val() === now && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 86460000 && newData.child('seats/0/id').val() === auth.uid && !newData.child('seats/1').exists() && !newData.child('seats/2').exists() && !newData.child('seats/3').exists() && !newData.child('seats/4').exists() && !newData.child('seats/5').exists() && !newData.child('commanderDamage').exists() && newData.child('life/0').val() === 40 && newData.child('life/1').val() === 40 && (!newData.child('life/2').exists() || (newData.child('life/2').val() === 40)) && (!newData.child('life/3').exists() || (newData.child('life/3').val() === 40 && newData.child('life/2').exists())) && (!newData.child('life/4').exists() || (newData.child('life/4').val() === 40 && newData.child('life/3').exists())) && (!newData.child('life/5').exists() || (newData.child('life/5').val() === 40 && newData.child('life/4').exists()))))",
         ".validate": "$code.matches(/^[2-9A-HJKMNP-Z]{6}$/) && newData.hasChildren(['createdAt', 'expiresAt', 'seats', 'life'])",
 
         "createdAt": { ".validate": "newData.isNumber()" },
@@ -16,8 +17,8 @@
         "seats": {
           "$seat": {
             // A player can take one free seat, for themselves, and nobody can change it afterwards.
-            ".write": "auth != null && data.parent().parent().child('expiresAt').val() > now && !data.exists() && newData.child('id').val() === auth.uid && ($seat === '0' || newData.parent().child('0/id').val() !== auth.uid) && ($seat === '1' || newData.parent().child('1/id').val() !== auth.uid) && ($seat === '2' || newData.parent().child('2/id').val() !== auth.uid) && ($seat === '3' || newData.parent().child('3/id').val() !== auth.uid)",
-            ".validate": "$seat.matches(/^[0-3]$/) && newData.hasChildren(['id', 'name'])",
+            ".write": "auth != null && data.parent().parent().child('expiresAt').val() > now && !data.exists() && data.parent().parent().child('life').child($seat).exists() && newData.child('id').val() === auth.uid && ($seat === '0' || newData.parent().child('0/id').val() !== auth.uid) && ($seat === '1' || newData.parent().child('1/id').val() !== auth.uid) && ($seat === '2' || newData.parent().child('2/id').val() !== auth.uid) && ($seat === '3' || newData.parent().child('3/id').val() !== auth.uid) && ($seat === '4' || newData.parent().child('4/id').val() !== auth.uid) && ($seat === '5' || newData.parent().child('5/id').val() !== auth.uid)",
+            ".validate": "$seat.matches(/^[0-5]$/) && newData.hasChildren(['id', 'name'])",
             "id": { ".validate": "newData.isString()" },
             "name": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')"
@@ -29,8 +30,19 @@
         "life": {
           "$seat": {
             // Any seated player can change the life of any seated player.
-            ".write": "auth != null && data.parent().parent().child('expiresAt').val() > now && newData.exists() && data.parent().parent().child('seats').child($seat).exists() && (data.parent().parent().child('seats/0/id').val() === auth.uid || data.parent().parent().child('seats/1/id').val() === auth.uid || data.parent().parent().child('seats/2/id').val() === auth.uid || data.parent().parent().child('seats/3/id').val() === auth.uid)",
-            ".validate": "$seat.matches(/^[0-3]$/) && newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -999 && newData.val() <= 999"
+            ".write": "auth != null && data.parent().parent().child('expiresAt').val() > now && newData.exists() && data.parent().parent().child('seats').child($seat).exists() && (data.parent().parent().child('seats/0/id').val() === auth.uid || data.parent().parent().child('seats/1/id').val() === auth.uid || data.parent().parent().child('seats/2/id').val() === auth.uid || data.parent().parent().child('seats/3/id').val() === auth.uid || data.parent().parent().child('seats/4/id').val() === auth.uid || data.parent().parent().child('seats/5/id').val() === auth.uid)",
+            ".validate": "$seat.matches(/^[0-5]$/) && newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= -999 && newData.val() <= 999"
+          }
+        },
+
+        // Damage taken, by the seat that took it and then the seat whose commander dealt it.
+        "commanderDamage": {
+          "$seat": {
+            "$attacker": {
+              // Players record only the damage they take themselves, from another seated player.
+              ".write": "auth != null && data.parent().parent().parent().child('expiresAt').val() > now && newData.exists() && $seat !== $attacker && data.parent().parent().parent().child('seats').child($seat).child('id').val() === auth.uid && data.parent().parent().parent().child('seats').child($attacker).exists()",
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 999"
+            }
           }
         },
 

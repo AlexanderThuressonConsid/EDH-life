@@ -8,28 +8,35 @@ A mobile life counter for Magic: The Gathering, aimed at Commander (EDH) games.
 read across the table, and players lose track of each other's life.
 
 **Solution:** each player uses their own phone. One player creates a game and shares a short
-code, and the others join with it. When anyone changes any player's life, every phone updates.
+code, and the others join with it and claim a seat. When anyone changes any player's life, every
+phone updates.
 
 ### Version 1 scope
 
 - Create a game and get a join code; join with the code and a display name
-- Up to 4 players per game
+- 2 to 6 players per game, chosen when creating it
+- The creator gets the first seat, and the others claim any free seat, also during the game
 - Starting life of 40 (the Commander default)
 - Any player in the game can change any player's life
+- Commander damage: each player records the damage they take, and sees the total from each opponent
 - Changes sync live to all phones
 - A player who loses connection or restarts the app can rejoin the same seat
 - Android first; keep the code iOS-compatible
 
 ### Not in version 1
 
-Possible later additions: commander damage, poison and other counters, user accounts,
-game history, statistics, more than 4 players, other formats, card lookup.
+Possible later additions: separate totals for partner commanders, poison and other counters, user
+accounts, game history, statistics, more than 6 players, other formats, card lookup.
 
 ## Status
 
 All 7 steps of version 1 are done. The Android app is built and works on a phone, using the live
 Firebase project `edh-life-b9c2b`, where the security rules are deployed. It is shared as an APK and
 is not published on Google Play.
+
+Choosing 2 to 6 players, claiming seats and commander damage are built, but not yet released: the
+security rules are not deployed and there is no new APK. Deploy the rules before sharing the APK. The
+previous APK keeps working, but only shows 4 seats and no commander damage.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
@@ -91,7 +98,7 @@ fetch the current state. The database holds only small, short-lived game session
 
 ### Free-tier limits (checked 2026-12-15)
 
-- Firebase Spark plan: 100 simultaneous connections (about 25 full games at once), 1 GB
+- Firebase Spark plan: 100 simultaneous connections (about 25 games with 4 players at once), 1 GB
   stored, about 10 GB downloaded per month. No payment method needed.
 - Cloud Functions are not available on Spark, so the design does not depend on them.
 - EAS free plan: up to 15 Android and 15 iOS builds. Use Expo Go for daily development.

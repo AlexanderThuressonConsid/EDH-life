@@ -5,28 +5,19 @@ import { formatGameCode } from '@/game/code';
 
 interface GameHeaderProps {
   code: string;
-  playerCount: number;
-  maxPlayers: number;
   onLeave: () => void;
 }
 
-export function GameHeader({ code, playerCount, maxPlayers, onLeave }: GameHeaderProps) {
+export function GameHeader({ code, onLeave }: GameHeaderProps) {
   return (
     <View style={styles.header}>
-      <View>
-        <Text
-          variant="headlineSmall"
-          selectable
-          accessibilityLabel={`Game code ${[...code].join(' ')}`}
-        >
-          {formatGameCode(code)}
-        </Text>
-        <Text variant="bodyMedium">
-          {playerCount < maxPlayers
-            ? `${playerCount} of ${maxPlayers} players. Share the code to invite.`
-            : `${playerCount} players`}
-        </Text>
-      </View>
+      <Text
+        variant="headlineSmall"
+        selectable
+        accessibilityLabel={`Game code ${[...code].join(' ')}`}
+      >
+        {formatGameCode(code)}
+      </Text>
       <Button onPress={onLeave}>Home</Button>
     </View>
   );

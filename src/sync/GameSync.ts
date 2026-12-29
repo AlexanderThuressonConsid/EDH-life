@@ -1,8 +1,8 @@
-import type { Game, SeatIndex } from '@/game/types';
+import type { Game, PlayerCount } from '@/game/types';
 
 export type Unsubscribe = () => void;
 
-export type GameSyncErrorReason = 'offline' | 'gameNotFound' | 'gameFull';
+export type GameSyncErrorReason = 'offline' | 'gameNotFound' | 'gameFull' | 'seatTaken';
 
 /** A failure the player can understand and act on. */
 export class GameSyncError extends Error {
@@ -18,10 +18,16 @@ export interface GameSync {
   signIn(): Promise<string>;
 
   /** Creates a game with this player in the first seat and returns its code. */
-  createGame(playerName: string): Promise<string>;
+  createGame(playerName: string, playerCount: PlayerCount): Promise<string>;
+
+  /**
+   * Returns the seat this player already has, or null if there is a free one to claim.
+   * Seats are numbered from 0.
+   */
+  findOwnSeat(code: string): Promise<number | null>;
 
   /** Takes a free seat. A player who already has a seat keeps it, along with its name. */
-  joinGame(code: string, playerName: string): Promise<void>;
+  claimSeat(code: string, seat: number, playerName: string): Promise<void>;
 
   /** Calls back at once and on every change. The game is null if it does not exist. */
   watchGame(
@@ -34,7 +40,18 @@ export interface GameSync {
    * Adds to a life total. Watchers on this phone see it at once, also when offline.
    * The promise settles when the change has been stored or refused.
    */
-  changeLife(code: string, seat: SeatIndex, change: number): Promise<void>;
+  changeLife(code: string, seat: number, change: number): Promise<void>;
+
+  /**
+   * Lowers this player's life and records the damage, both seen at once like life changes.
+   * Negative damage undoes earlier damage, and must not undo more than has been recorded.
+   * Players can only record damage to themselves.
+   */
+  takeCommanderDamage(
+    code: string,
+    seats: { own: number; attacker: number },
+    damage: number,
+  ): Promise<void>;
 
   watchConnection(onChange: (isConnected: boolean) => void): Unsubscribe;
 

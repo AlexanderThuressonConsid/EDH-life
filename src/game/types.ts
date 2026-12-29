@@ -1,6 +1,6 @@
-import type { SEAT_INDEXES } from './constants';
+import type { PLAYER_COUNTS } from './constants';
 
-export type SeatIndex = (typeof SEAT_INDEXES)[number];
+export type PlayerCount = (typeof PLAYER_COUNTS)[number];
 
 export interface Player {
   id: string;
@@ -13,6 +13,10 @@ export interface Game {
   createdAt: number;
   /** Milliseconds since the Unix epoch. */
   expiresAt: number;
-  seats: Record<SeatIndex, Player | null>;
-  life: Record<SeatIndex, number>;
+  /** One entry per seat, which is null until a player claims it. */
+  seats: (Player | null)[];
+  /** One entry per seat, in the same order. */
+  life: number[];
+  /** Damage taken, by the seat that took it and then the seat whose commander dealt it. */
+  commanderDamage: number[][];
 }

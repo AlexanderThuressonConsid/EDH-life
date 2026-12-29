@@ -3,14 +3,17 @@ import { View } from 'react-native';
 import { Button, Divider, HelperText, TextInput } from 'react-native-paper';
 
 import { parseGameCode } from '@/game/code';
-import { MAX_PLAYER_NAME_LENGTH } from '@/game/constants';
+import { DEFAULT_PLAYER_COUNT, MAX_PLAYER_NAME_LENGTH } from '@/game/constants';
 import { parsePlayerName } from '@/game/playerName';
+import type { PlayerCount } from '@/game/types';
 import { useAppTheme } from '@/theme/theme';
+
+import { PlayerCountPicker } from './PlayerCountPicker';
 
 interface StartGameFormProps {
   isStarting: boolean;
   error: string | null;
-  onCreate: (playerName: string) => void;
+  onCreate: (playerName: string, playerCount: PlayerCount) => void;
   onJoin: (code: string, playerName: string) => void;
 }
 
@@ -18,6 +21,7 @@ interface StartGameFormProps {
 export function StartGameForm({ isStarting, error, onCreate, onJoin }: StartGameFormProps) {
   const { spacing } = useAppTheme();
   const [nameInput, setNameInput] = useState('');
+  const [playerCount, setPlayerCount] = useState<PlayerCount>(DEFAULT_PLAYER_COUNT);
   const [codeInput, setCodeInput] = useState('');
   const playerName = parsePlayerName(nameInput);
   const code = parseGameCode(codeInput);
@@ -34,10 +38,11 @@ export function StartGameForm({ isStarting, error, onCreate, onJoin }: StartGame
         autoCorrect={false}
         disabled={isStarting}
       />
+      <PlayerCountPicker value={playerCount} disabled={isStarting} onChange={setPlayerCount} />
       <Button
         mode="contained"
         disabled={!playerName || isStarting}
-        onPress={() => playerName && onCreate(playerName)}
+        onPress={() => playerName && onCreate(playerName, playerCount)}
       >
         Create game
       </Button>

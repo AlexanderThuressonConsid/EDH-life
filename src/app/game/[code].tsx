@@ -7,7 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GameHeader } from '@/components/GameHeader';
 import { LifeGrid } from '@/components/LifeGrid';
 import { OfflineBanner } from '@/components/OfflineBanner';
-import { SEAT_INDEXES } from '@/game/constants';
+import { SeatPicker } from '@/components/SeatPicker';
+import { parsePlayerName } from '@/game/playerName';
+import { useClaimSeat } from '@/hooks/useClaimSeat';
 import { useGame } from '@/hooks/useGame';
 import { useIsOffline } from '@/hooks/useIsOffline';
 import { useAppTheme } from '@/theme/theme';
@@ -17,22 +19,41 @@ const goHome = () => router.dismissTo('/');
 export default function GameScreen() {
   useKeepAwake();
   const { spacing } = useAppTheme();
-  const { code } = useLocalSearchParams<{ code: string }>();
-  const { state, changeLife, hasFailedChange, dismissFailedChange } = useGame(code);
+  const { code, name } = useLocalSearchParams<{ code: string; name?: string }>();
+  const playerName = parsePlayerName(name ?? '');
+  const { state, changeLife, takeCommanderDamage, hasFailedChange, dismissFailedChange } =
+    useGame(code);
+  const { isClaiming, error: claimError, claimSeat } = useClaimSeat(code);
   const isOffline = useIsOffline();
+  const canChooseSeat = state.status === 'notSeated' && playerName !== null;
+  const isUnavailable =
+    state.status === 'unavailable' || (state.status === 'notSeated' && !canChooseSeat);
 
   return (
     <SafeAreaView style={[styles.screen, { padding: spacing.small, gap: spacing.small }]}>
       {isOffline && <OfflineBanner />}
       {state.status === 'playing' && (
         <>
-          <GameHeader
-            code={code}
-            playerCount={SEAT_INDEXES.filter((seat) => state.game.seats[seat]).length}
-            maxPlayers={SEAT_INDEXES.length}
-            onLeave={goHome}
+          <GameHeader code={code} onLeave={goHome} />
+          <LifeGrid
+            game={state.game}
+            ownSeat={state.ownSeat}
+            onChangeLife={changeLife}
+            onCommanderDamage={(attacker, damage) =>
+              takeCommanderDamage(state.ownSeat, attacker, damage)
+            }
           />
-          <LifeGrid game={state.game} ownSeat={state.ownSeat} onChangeLife={changeLife} />
+        </>
+      )}
+      {canChooseSeat && (
+        <>
+          <GameHeader code={code} onLeave={goHome} />
+          <SeatPicker
+            seats={state.game.seats}
+            isClaiming={isClaiming}
+            error={claimError}
+            onClaim={(seat) => claimSeat(seat, playerName)}
+          />
         </>
       )}
       {state.status === 'loading' && (
@@ -40,7 +61,7 @@ export default function GameScreen() {
           <ActivityIndicator accessibilityLabel="Loading game" />
         </View>
       )}
-      {state.status === 'unavailable' && (
+      {isUnavailable && (
         <View style={[styles.message, { gap: spacing.medium }]}>
           <Text variant="titleMedium" style={styles.centered}>
             This game has ended, or you are not in it.

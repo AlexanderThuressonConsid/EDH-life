@@ -11,11 +11,13 @@ import { get, increment, ref, remove, serverTimestamp, set, update } from 'fireb
 
 import {
   GAME_CODE_ALPHABET,
+  DEFAULT_PLAYER_COUNT,
   GAME_DURATION_MS,
+  MAX_COMMANDER_DAMAGE,
   MAX_LIFE,
   MAX_PLAYER_NAME_LENGTH,
   MIN_LIFE,
-  SEAT_INDEXES,
+  PLAYER_COUNTS,
   STARTING_LIFE,
 } from '@/game/constants';
 
@@ -43,7 +45,8 @@ afterAll(() => env?.cleanup());
 const as = (id: string) => env.authenticatedContext(id).database();
 const signedOut = () => env.unauthenticatedContext().database();
 
-const startingLives = () => Object.fromEntries(SEAT_INDEXES.map((seat) => [seat, STARTING_LIFE]));
+const startingLives = (playerCount: number = DEFAULT_PLAYER_COUNT) =>
+  Object.fromEntries(Array.from({ length: playerCount }, (_, seat) => [seat, STARTING_LIFE]));
 
 const newGame = (creator: string, changes: object = {}) => ({
   createdAt: serverTimestamp(),
@@ -54,14 +57,17 @@ const newGame = (creator: string, changes: object = {}) => ({
 });
 
 /** Stores a game directly, with the given players in the first seats. */
-async function seedGame(players: string[], { expired = false } = {}) {
+async function seedGame(
+  players: string[],
+  { expired = false, playerCount = DEFAULT_PLAYER_COUNT } = {},
+) {
   const createdAt = expired ? Date.now() - GAME_DURATION_MS - MINUTE_MS : Date.now();
   await env.withSecurityRulesDisabled((context) =>
     set(ref(context.database(), GAME), {
       createdAt,
       expiresAt: createdAt + GAME_DURATION_MS,
       seats: Object.fromEntries(players.map((id, seat) => [seat, { id, name: id }])),
-      life: startingLives(),
+      life: startingLives(playerCount),
     }),
   );
 }
@@ -100,6 +106,10 @@ describe('creating a game', () => {
   it('lets a signed-in user create a game and take the first seat', () =>
     assertSucceeds(set(ref(as('anna'), GAME), newGame('anna'))));
 
+  it.each(PLAYER_COUNTS)('allows a game for %d players', (playerCount) =>
+    assertSucceeds(set(ref(as('anna'), GAME), newGame('anna', { life: startingLives(playerCount) }))),
+  );
+
   it('denies signed-out users', () =>
     assertFails(set(ref(signedOut(), GAME), newGame('anna'))));
 
@@ -134,8 +144,17 @@ describe('creating a game', () => {
       () => ({ seats: { 0: { id: 'anna', name: 'Anna' }, 1: { id: 'bo', name: 'Bo' } } }),
     ],
     ['the wrong starting life', () => ({ life: { ...startingLives(), 2: STARTING_LIFE + 1 } })],
-    ['a missing life total', () => ({ life: { 0: STARTING_LIFE, 1: STARTING_LIFE } })],
-    ['a fifth life total', () => ({ life: { ...startingLives(), 4: STARTING_LIFE } })],
+    ['one life total', () => ({ life: startingLives(1) })],
+    ['seven life totals', () => ({ life: startingLives(7) })],
+    ['a gap between life totals', () => ({ life: { ...startingLives(2), 3: STARTING_LIFE } })],
+    ['the wrong starting life in the last seat', () => ({ life: { ...startingLives(5), 5: 41 } })],
+    [
+      'the last seat already taken',
+      () => ({
+        life: startingLives(6),
+        seats: { 0: { id: 'anna', name: 'Anna' }, 5: { id: 'bo', name: 'Bo' } },
+      }),
+    ],
     ['a made-up creation time', () => ({ createdAt: Date.now() - MINUTE_MS })],
     ['no expiry', () => ({ expiresAt: null })],
     ['an expiry in the past', () => ({ expiresAt: Date.now() - MINUTE_MS })],
@@ -143,6 +162,7 @@ describe('creating a game', () => {
       'an expiry too far ahead',
       () => ({ expiresAt: Date.now() + GAME_DURATION_MS + 5 * MINUTE_MS }),
     ],
+    ['commander damage already dealt', () => ({ commanderDamage: { 0: { 1: 21 } } })],
     ['extra data', () => ({ email: 'anna@example.com' })],
   ])('denies a game with %s', (_description, changes) =>
     assertFails(set(ref(as('anna'), GAME), newGame('anna', changes()))),
@@ -178,11 +198,21 @@ describe('taking a seat', () => {
     await assertSucceeds(set(ref(as('di'), `${GAME}/seats/3`), { id: 'di', name: 'Di' }));
   });
 
-  it('denies a fifth player', async () => {
-    await seedGame(['anna', 'cy', 'di', 'eli']);
-    for (const seat of [0, 1, 2, 3, 4]) {
+  it.each(PLAYER_COUNTS)('denies one player too many in a game for %d', async (playerCount) => {
+    const players = Array.from({ length: playerCount }, (_, seat) => `player${seat}`);
+    await seedGame(players, { playerCount });
+    for (let seat = 0; seat <= playerCount; seat++) {
       await assertFails(set(ref(as('bo'), `${GAME}/seats/${seat}`), bo));
     }
+  });
+
+  it.each(PLAYER_COUNTS)('allows any free seat in a game for %d, but no other', async (playerCount) => {
+    for (let seat = 1; seat < playerCount; seat++) {
+      await seedGame(['anna'], { playerCount });
+      await assertSucceeds(set(ref(as('bo'), `${GAME}/seats/${seat}`), bo));
+    }
+    await seedGame(['anna'], { playerCount });
+    await assertFails(set(ref(as('bo'), `${GAME}/seats/${playerCount}`), bo));
   });
 
   it('gives a contested seat to only one player', async () => {
@@ -192,6 +222,14 @@ describe('taking a seat', () => {
       set(ref(as('cy'), `${GAME}/seats/1`), { id: 'cy', name: 'Cy' }),
     ]);
     expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+  });
+
+  it('denies taking a second seat from any seat', async () => {
+    for (let ownSeat = 1; ownSeat < 6; ownSeat++) {
+      await seedGame(['anna'], { playerCount: 6 });
+      await assertSucceeds(set(ref(as('bo'), `${GAME}/seats/${ownSeat}`), bo));
+      await assertFails(set(ref(as('bo'), `${GAME}/seats/${ownSeat === 1 ? 2 : 1}`), bo));
+    }
   });
 
   it('denies taking a second seat', async () => {
@@ -253,6 +291,17 @@ describe('changing life', () => {
     expect(await readStored(`${GAME}/life`)).toEqual([39, 45, 40, 40]);
   });
 
+  it('lets the last of six players change life', async () => {
+    await seedGame(['anna', 'bo', 'cy', 'di', 'eli', 'fia'], { playerCount: 6 });
+    await assertSucceeds(set(ref(as('fia'), `${GAME}/life/0`), increment(-1)));
+    await assertSucceeds(set(ref(as('eli'), `${GAME}/life/5`), increment(-1)));
+  });
+
+  it('denies adding a life total, which would add a seat', async () => {
+    await seedGame(['anna', 'bo'], { playerCount: 2 });
+    await assertFails(set(ref(as('anna'), `${GAME}/life/2`), STARTING_LIFE));
+  });
+
   it('counts every change when players tap at the same time', async () => {
     await seedGame(['anna', 'bo']);
     const anna = as('anna');
@@ -295,4 +344,64 @@ describe('changing life', () => {
     await seedGame(['anna']);
     await assertFails(set(ref(as('anna'), `${GAME}/life/0`), value));
   });
+});
+
+describe('commander damage', () => {
+  const damageTo = (seat: number, attacker: number) =>
+    `${GAME}/commanderDamage/${seat}/${attacker}`;
+
+  it('lets a player record damage to themselves together with the life change', async () => {
+    await seedGame(['anna', 'bo']);
+    await assertSucceeds(
+      update(ref(as('bo'), GAME), {
+        'life/1': increment(-3),
+        'commanderDamage/1/0': increment(3),
+      }),
+    );
+    expect(await readStored(`${GAME}/life/1`)).toBe(STARTING_LIFE - 3);
+    expect(await readStored(damageTo(1, 0))).toBe(3);
+  });
+
+  it('works for the last seats of a game for six', async () => {
+    await seedGame(['anna', 'bo', 'cy', 'di', 'eli', 'fia'], { playerCount: 6 });
+    await assertSucceeds(set(ref(as('fia'), damageTo(5, 4)), increment(1)));
+  });
+
+  it('denies recording damage to someone else', async () => {
+    await seedGame(['anna', 'bo']);
+    await assertFails(set(ref(as('anna'), damageTo(1, 0)), increment(1)));
+    await assertFails(set(ref(as('cy'), damageTo(1, 0)), increment(1)));
+    await assertFails(set(ref(signedOut(), damageTo(1, 0)), increment(1)));
+  });
+
+  it('denies damage from oneself, an empty seat or a seat that does not exist', async () => {
+    await seedGame(['anna', 'bo']);
+    for (const attacker of [0, 2, 9]) {
+      await assertFails(set(ref(as('anna'), damageTo(0, attacker)), increment(1)));
+    }
+  });
+
+  it('changes neither total when undoing more damage than was dealt', async () => {
+    await seedGame(['anna', 'bo']);
+    await assertFails(
+      update(ref(as('bo'), GAME), {
+        'life/1': increment(1),
+        'commanderDamage/1/0': increment(-1),
+      }),
+    );
+    expect(await readStored(`${GAME}/life/1`)).toBe(STARTING_LIFE);
+  });
+
+  it('denies changes in an expired game', async () => {
+    await seedGame(['anna', 'bo'], { expired: true });
+    await assertFails(set(ref(as('anna'), damageTo(0, 1)), increment(1)));
+  });
+
+  it.each([[-1], [MAX_COMMANDER_DAMAGE + 1], [1.5], ['1'], [{ total: 1 }], [null]])(
+    'denies the value %p',
+    async (value) => {
+      await seedGame(['anna', 'bo']);
+      await assertFails(set(ref(as('anna'), damageTo(0, 1)), value));
+    },
+  );
 });

@@ -56,12 +56,22 @@ describe('HomeScreen', () => {
     await userEvent.type(screen.getByLabelText('Your name'), ' Anna ');
     await userEvent.press(button('Create game'));
 
-    expect(sync.createGame).toHaveBeenCalledWith('Anna');
+    expect(sync.createGame).toHaveBeenCalledWith('Anna', 4);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(gameRoute('ABC234')));
     expect(await findLatestGame()).toBe('ABC234');
   });
 
-  it('joins a game with a typed code', async () => {
+  it('creates a game for the chosen number of players', async () => {
+    const { sync } = createFakeSync();
+    await renderScreen(<HomeScreen />, sync);
+
+    await userEvent.type(screen.getByLabelText('Your name'), 'Anna');
+    await userEvent.press(button('6 players'));
+    await userEvent.press(button('Create game'));
+    expect(sync.createGame).toHaveBeenCalledWith('Anna', 6);
+  });
+
+  it('finds a game with a typed code, and lets the player choose a seat', async () => {
     const { sync } = createFakeSync();
     await renderScreen(<HomeScreen />, sync);
 
@@ -70,13 +80,32 @@ describe('HomeScreen', () => {
     await userEvent.type(screen.getByLabelText('Game code'), 'xyz 789');
     await userEvent.press(button('Join game'));
 
-    expect(sync.joinGame).toHaveBeenCalledWith('XYZ789', 'Bo');
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: '/game/[code]',
+        params: { code: 'XYZ789', name: 'Bo' },
+      }),
+    );
+    expect(sync.findOwnSeat).toHaveBeenCalledWith('XYZ789');
+    expect(await findLatestGame()).toBeNull();
+  });
+
+  it('takes a returning player straight to their seat', async () => {
+    const { sync } = createFakeSync();
+    sync.findOwnSeat.mockResolvedValue(0);
+    await renderScreen(<HomeScreen />, sync);
+
+    await userEvent.type(screen.getByLabelText('Your name'), 'Bo');
+    await userEvent.type(screen.getByLabelText('Game code'), 'XYZ789');
+    await userEvent.press(button('Join game'));
+
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(gameRoute('XYZ789')));
+    expect(await findLatestGame()).toBe('XYZ789');
   });
 
   it('explains why a game could not be joined', async () => {
     const { sync } = createFakeSync();
-    sync.joinGame.mockRejectedValue(new GameSyncError('gameFull'));
+    sync.findOwnSeat.mockRejectedValue(new GameSyncError('gameFull'));
     await renderScreen(<HomeScreen />, sync);
 
     await userEvent.type(screen.getByLabelText('Your name'), 'Bo');

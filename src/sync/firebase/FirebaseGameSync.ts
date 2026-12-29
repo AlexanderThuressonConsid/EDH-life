@@ -5,14 +5,16 @@ import {
   onValue,
   ref,
   remove,
+  runTransaction,
   serverTimestamp,
   set,
   type Database,
 } from 'firebase/database';
 
 import { generateGameCode, type RandomBytes } from '@/game/code';
-import { GAME_DURATION_MS, SEAT_INDEXES, STARTING_LIFE } from '@/game/constants';
-import type { Game, Player, SeatIndex } from '@/game/types';
+import { GAME_DURATION_MS, STARTING_LIFE } from '@/game/constants';
+import { findSeat } from '@/game/seats';
+import type { Game, Player, PlayerCount } from '@/game/types';
 
 import { GameSyncError, type GameSync } from '../GameSync';
 
@@ -20,7 +22,9 @@ const CONNECTION_TIMEOUT_MS = 10 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
 
 type StoredGame = Pick<Game, 'createdAt' | 'expiresAt' | 'life'> & {
-  seats: Partial<Record<SeatIndex, Player>>;
+  seats: Partial<Record<number, Player>>;
+  /** Only has the pairs of seats that have dealt damage. */
+  commanderDamage?: Partial<Record<number, Partial<Record<number, number>>>>;
 };
 
 interface Dependencies {
@@ -79,7 +83,7 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
     return Date.now() + offset;
   }
 
-  async function createGame(playerName: string): Promise<string> {
+  async function createGame(playerName: string, playerCount: PlayerCount): Promise<string> {
     const id = await signIn();
     await waitForConnection();
 
@@ -90,7 +94,7 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
           createdAt: serverTimestamp(),
           expiresAt: (await estimateServerTime()) + GAME_DURATION_MS,
           seats: { 0: { id, name: playerName } },
-          life: Object.fromEntries(SEAT_INDEXES.map((seat) => [seat, STARTING_LIFE])),
+          life: Array.from({ length: playerCount }, () => STARTING_LIFE),
         });
         return code;
       } catch (error) {
@@ -111,26 +115,37 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
     throw new GameSyncError('gameNotFound');
   }
 
-  async function joinGame(code: string, playerName: string): Promise<void> {
+  async function findOwnSeat(code: string): Promise<number | null> {
+    const id = await signIn();
+    await waitForConnection();
+    const game = await readGame(code);
+    const ownSeat = findSeat(game, id);
+    if (ownSeat === null && !game.seats.includes(null)) throw new GameSyncError('gameFull');
+    return ownSeat;
+  }
+
+  async function claimSeat(code: string, seat: number, playerName: string): Promise<void> {
     const id = await signIn();
     await waitForConnection();
 
-    for (let attempt = 1; ; attempt++) {
-      const { seats } = await readGame(code);
-      if (SEAT_INDEXES.some((seat) => seats[seat]?.id === id)) return;
-
-      const freeSeat = SEAT_INDEXES.find((seat) => seats[seat] === null);
-      if (freeSeat === undefined) throw new GameSyncError('gameFull');
-
-      try {
-        await set(ref(database, `games/${code}/seats/${freeSeat}`), { id, name: playerName });
-        return;
-      } catch (error) {
-        // Someone else may have taken the seat first, so look for another one.
-        if (!isPermissionDenied(error) || attempt === SEAT_INDEXES.length) throw error;
-      }
+    try {
+      const { committed } = await runTransaction(
+        ref(database, `games/${code}/seats/${seat}`),
+        (current: Player | null) => (current ? undefined : { id, name: playerName }),
+        // Otherwise the player would briefly appear seated even if someone else was first.
+        { applyLocally: false },
+      );
+      if (committed) return;
+    } catch (error) {
+      if (!isPermissionDenied(error)) throw error;
     }
+
+    const game = await readGame(code);
+    if (findSeat(game, id) === null) throw new GameSyncError('seatTaken');
   }
+
+  const changeLife = (code: string, seat: number, change: number): Promise<void> =>
+    set(ref(database, `games/${code}/life/${seat}`), increment(change));
 
   function watchConnection(onChange: (isConnected: boolean) => void) {
     return onValue(ref(database, '.info/connected'), (snapshot) => onChange(snapshot.val() === true));
@@ -139,14 +154,23 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
   return {
     signIn,
     createGame,
-    joinGame,
+    findOwnSeat,
+    claimSeat,
     watchConnection,
 
     watchGame: (code, onChange, onError) =>
       onValue(gameRef(code), (snapshot) => onChange(toGame(code, snapshot.val())), onError),
 
-    changeLife: (code, seat, change) =>
-      set(ref(database, `games/${code}/life/${seat}`), increment(change)),
+    changeLife,
+
+    async takeCommanderDamage(code, { own, attacker }, damage) {
+      // One `update` of both would show wrong totals on this phone when several wait to be sent,
+      // since Firebase then ignores the earlier ones.
+      await Promise.all([
+        set(ref(database, `games/${code}/commanderDamage/${own}/${attacker}`), increment(damage)),
+        changeLife(code, own, -damage),
+      ]);
+    },
 
     async removeExpiredGame(code) {
       await signIn();
@@ -162,14 +186,17 @@ export function createFirebaseGameSync({ auth, database, randomBytes }: Dependen
 function toGame(code: string, stored: Partial<StoredGame> | null): Game | null {
   // If the game is removed while a life change waits to be sent, only that change is left here.
   if (!stored?.createdAt || !stored.expiresAt || !stored.seats || !stored.life) return null;
-  const { createdAt, expiresAt, seats, life } = stored;
+  const { createdAt, expiresAt, seats, life, commanderDamage } = stored;
   return {
     code,
     createdAt,
     expiresAt,
-    // Firebase leaves out empty seats, and may return numbered keys as an array.
-    seats: { 0: seats[0] ?? null, 1: seats[1] ?? null, 2: seats[2] ?? null, 3: seats[3] ?? null },
-    life: { 0: life[0], 1: life[1], 2: life[2], 3: life[3] },
+    // Firebase leaves out empty seats, so the life totals tell how many there are.
+    seats: life.map((_, seat) => seats[seat] ?? null),
+    life,
+    commanderDamage: life.map((_, own) =>
+      life.map((_, attacker) => commanderDamage?.[own]?.[attacker] ?? 0),
+    ),
   };
 }
 
@@ -178,9 +205,6 @@ function hasCode(error: unknown, code: string): boolean {
 }
 
 function isPermissionDenied(error: unknown): boolean {
-  // Refused writes have an error code, but refused reads only have a message.
-  return (
-    hasCode(error, 'PERMISSION_DENIED') ||
-    (error instanceof Error && error.message === 'Permission denied')
-  );
+  // Refused writes, transactions and reads each spell this differently.
+  return error instanceof Error && /permission[ _]denied/i.test(error.message);
 }

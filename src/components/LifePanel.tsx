@@ -1,18 +1,41 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { PropsWithChildren, ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
-import { LARGE_LIFE_STEP, SMALL_LIFE_STEP } from '@/game/constants';
 import { useAppTheme } from '@/theme/theme';
+
+import { LifeButton } from './LifeButton';
 
 interface LifePanelProps {
   name: string;
   life: number;
   isOwn: boolean;
-  onChange: (change: number) => void;
+  /** Set when the panel shares its row with another one. */
+  isNarrow: boolean;
+  /** Draws a glowing border around the panel. */
+  isHighlighted?: boolean;
+  isDimmed?: boolean;
+  /** Shown next to the name. */
+  badge?: ReactNode;
+  /** Shown below the name. */
+  note?: string | null;
+  /** Leave out to hide the minus and plus buttons. */
+  onChange?: (change: number) => void;
 }
 
-/** The left half lowers the total and the right half raises it. */
-export function LifePanel({ name, life, isOwn, onChange }: LifePanelProps) {
+/** The left half lowers the total and the right half raises it. Children are drawn on top. */
+export function LifePanel({
+  name,
+  life,
+  isOwn,
+  isNarrow,
+  isHighlighted = false,
+  isDimmed = false,
+  badge,
+  note,
+  onChange,
+  children,
+}: PropsWithChildren<LifePanelProps>) {
   const { colors, spacing, roundness, lifeFontSize } = useAppTheme();
   const color = isOwn ? colors.onPrimaryContainer : colors.onSurfaceVariant;
   const baseFontSize = isOwn ? lifeFontSize.large : lifeFontSize.small;
@@ -23,37 +46,44 @@ export function LifePanel({ name, life, isOwn, onChange }: LifePanelProps) {
     <View
       style={[
         styles.panel,
-        isOwn ? styles.ownPanel : styles.otherPanel,
         {
           backgroundColor: isOwn ? colors.primaryContainer : colors.surfaceVariant,
           borderRadius: roundness * 4,
+          opacity: isDimmed ? 0.5 : 1,
+        },
+        isHighlighted && {
+          borderColor: colors.primary,
+          boxShadow: `0 0 ${spacing.small}px 2px ${colors.primary}`,
         },
       ]}
     >
-      {([-1, 1] as const).map((direction) => (
-        <Pressable
-          key={direction}
-          accessibilityRole="button"
-          accessibilityLabel={`${direction < 0 ? 'Lower' : 'Raise'} life for ${name}`}
-          accessibilityHint={`Press and hold to change by ${LARGE_LIFE_STEP}`}
-          android_ripple={{ color: colors.outlineVariant }}
-          onPress={() => onChange(direction * SMALL_LIFE_STEP)}
-          onLongPress={() => onChange(direction * LARGE_LIFE_STEP)}
-          style={({ pressed }) => [
-            styles.half,
-            { paddingHorizontal: spacing.large, opacity: pressed ? 0.5 : 1 },
-            direction < 0 ? styles.lower : styles.raise,
-          ]}
-        >
-          <Text variant="displaySmall" style={{ color }}>
-            {direction < 0 ? '−' : '+'}
-          </Text>
-        </Pressable>
-      ))}
+      {onChange &&
+        ([-1, 1] as const).map((direction) => (
+          <LifeButton
+            key={direction}
+            direction={direction}
+            playerName={name}
+            color={color}
+            isNarrow={isNarrow}
+            onChange={onChange}
+          />
+        ))}
       <View style={[styles.total, { padding: spacing.small }]}>
-        <Text variant={isOwn ? 'titleLarge' : 'titleMedium'} numberOfLines={1} style={{ color }}>
-          {name}
-        </Text>
+        <View style={[styles.nameRow, { gap: spacing.small }]}>
+          <Text
+            variant={isOwn ? 'titleLarge' : 'titleMedium'}
+            numberOfLines={1}
+            style={[styles.name, { color }]}
+          >
+            {name}
+          </Text>
+          {badge}
+        </View>
+        {note && (
+          <Text variant="titleMedium" accessibilityLiveRegion="polite" style={{ color }}>
+            {note}
+          </Text>
+        )}
         <Text
           accessibilityLabel={`${name} has ${life} life`}
           accessibilityLiveRegion="polite"
@@ -64,17 +94,20 @@ export function LifePanel({ name, life, isOwn, onChange }: LifePanelProps) {
           {life}
         </Text>
       </View>
+      {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { flexDirection: 'row', overflow: 'hidden' },
-  ownPanel: { flex: 3 },
-  otherPanel: { flex: 1 },
-  half: { flex: 1, justifyContent: 'center' },
-  lower: { alignItems: 'flex-start' },
-  raise: { alignItems: 'flex-end' },
+  panel: {
+    flex: 1,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    // Always there, so the content does not move when the panel is highlighted.
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
   // Taps on the total go through to the half behind it.
   total: {
     ...StyleSheet.absoluteFill,
@@ -82,5 +115,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     pointerEvents: 'none',
   },
+  nameRow: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
+  name: { flexShrink: 1 },
   life: { fontWeight: 'bold', fontVariant: ['tabular-nums'] },
 });
