@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 import { useAppTheme } from '@/theme/theme';
 
 import { LifeButton } from './LifeButton';
+import { RecentChange } from './RecentChange';
 
 interface LifePanelProps {
   name: string;
@@ -44,6 +45,7 @@ export function LifePanel({
 
   return (
     <View
+      testID={`panel ${name}`}
       style={[
         styles.panel,
         {
@@ -77,6 +79,7 @@ export function LifePanel({
           >
             {name}
           </Text>
+          <RecentChange playerName={name} life={life} isOwn={isOwn} color={color} />
           {badge}
         </View>
         {note && (

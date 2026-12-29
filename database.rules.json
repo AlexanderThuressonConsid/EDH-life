@@ -8,7 +8,7 @@
         // Whole games can only be created, or removed or replaced once they have expired.
         // A game has 2 to 6 life totals, without gaps, and their number decides how many seats it has.
         // The one minute of slack allows for a phone clock that is slightly ahead.
-        ".write": "auth != null && (!data.exists() || data.child('expiresAt').val() <= now) && (!newData.exists() || (newData.child('createdAt').val() === now && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 86460000 && newData.child('seats/0/id').val() === auth.uid && !newData.child('seats/1').exists() && !newData.child('seats/2').exists() && !newData.child('seats/3').exists() && !newData.child('seats/4').exists() && !newData.child('seats/5').exists() && !newData.child('commanderDamage').exists() && newData.child('life/0').val() === 40 && newData.child('life/1').val() === 40 && (!newData.child('life/2').exists() || (newData.child('life/2').val() === 40)) && (!newData.child('life/3').exists() || (newData.child('life/3').val() === 40 && newData.child('life/2').exists())) && (!newData.child('life/4').exists() || (newData.child('life/4').val() === 40 && newData.child('life/3').exists())) && (!newData.child('life/5').exists() || (newData.child('life/5').val() === 40 && newData.child('life/4').exists()))))",
+        ".write": "auth != null && (!data.exists() || data.child('expiresAt').val() <= now) && (!newData.exists() || (newData.child('createdAt').val() === now && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 86460000 && newData.child('seats/0/id').val() === auth.uid && !newData.child('seats/1').exists() && !newData.child('seats/2').exists() && !newData.child('seats/3').exists() && !newData.child('seats/4').exists() && !newData.child('seats/5').exists() && !newData.child('commanderDamage').exists() && !newData.child('round').exists() && !newData.child('startingPlayer').exists() && newData.child('life/0').val() === 40 && newData.child('life/1').val() === 40 && (!newData.child('life/2').exists() || (newData.child('life/2').val() === 40)) && (!newData.child('life/3').exists() || (newData.child('life/3').val() === 40 && newData.child('life/2').exists())) && (!newData.child('life/4').exists() || (newData.child('life/4').val() === 40 && newData.child('life/3').exists())) && (!newData.child('life/5').exists() || (newData.child('life/5').val() === 40 && newData.child('life/4').exists()))))",
         ".validate": "$code.matches(/^[2-9A-HJKMNP-Z]{6}$/) && newData.hasChildren(['createdAt', 'expiresAt', 'seats', 'life'])",
 
         "createdAt": { ".validate": "newData.isNumber()" },
@@ -28,6 +28,8 @@
         },
 
         "life": {
+          // The creator can reset all life totals at once, for a rematch.
+          ".write": "auth != null && data.parent().child('expiresAt').val() > now && data.parent().child('seats/0/id').val() === auth.uid && newData.child('0').val() === (data.child('0').exists() ? 40 : null) && newData.child('1').val() === (data.child('1').exists() ? 40 : null) && newData.child('2').val() === (data.child('2').exists() ? 40 : null) && newData.child('3').val() === (data.child('3').exists() ? 40 : null) && newData.child('4').val() === (data.child('4').exists() ? 40 : null) && newData.child('5').val() === (data.child('5').exists() ? 40 : null)",
           "$seat": {
             // Any seated player can change the life of any seated player.
             ".write": "auth != null && data.parent().parent().child('expiresAt').val() > now && newData.exists() && data.parent().parent().child('seats').child($seat).exists() && (data.parent().parent().child('seats/0/id').val() === auth.uid || data.parent().parent().child('seats/1/id').val() === auth.uid || data.parent().parent().child('seats/2/id').val() === auth.uid || data.parent().parent().child('seats/3/id').val() === auth.uid || data.parent().parent().child('seats/4/id').val() === auth.uid || data.parent().parent().child('seats/5/id').val() === auth.uid)",
@@ -37,6 +39,8 @@
 
         // Damage taken, by the seat that took it and then the seat whose commander dealt it.
         "commanderDamage": {
+          // The creator can clear all of it at once, for a rematch.
+          ".write": "auth != null && data.parent().child('expiresAt').val() > now && data.parent().child('seats/0/id').val() === auth.uid && !newData.exists()",
           "$seat": {
             "$attacker": {
               // Players record only the damage they take themselves, from another seated player.
@@ -44,6 +48,21 @@
               ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 999"
             }
           }
+        },
+
+        // Goes up by one with every rematch.
+        "round": {
+          ".write": "auth != null && data.parent().child('expiresAt').val() > now && data.parent().child('seats/0/id').val() === auth.uid && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() + 1 : 1)"
+        },
+
+        // The creator's latest random pick of who goes first.
+        "startingPlayer": {
+          ".write": "auth != null && data.parent().child('expiresAt').val() > now && data.parent().child('seats/0/id').val() === auth.uid",
+          ".validate": "newData.hasChildren(['seat', 'rolledAt'])",
+          "seat": { ".validate": "newData.isNumber() && data.parent().parent().child('seats').child('' + newData.val()).exists()" },
+          "rolledAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
         },
 
         "$other": { ".validate": false }

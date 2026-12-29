@@ -67,6 +67,24 @@ async function writeAsAdmin(path: string, value: unknown) {
   expect(response.ok).toBe(true);
 }
 
+async function deletePlayer(id: string) {
+  const response = await fetch(
+    `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:delete`,
+    {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: id }),
+    },
+  );
+  expect(response.ok).toBe(true);
+}
+
+/** Makes the next use of the token refresh it, which otherwise happens after an hour. */
+function expireToken(auth: Auth) {
+  const user = auth.currentUser as unknown as { stsTokenManager: { expirationTime: number } };
+  user.stsTokenManager.expirationTime = 0;
+}
+
 const expireGame = (code: string) => writeAsAdmin(`games/${code}/expiresAt`, Date.now() - 1000);
 
 /** Resolves with the first version of the game that matches. */
@@ -348,6 +366,46 @@ describe('takeCommanderDamage', () => {
   });
 });
 
+describe('rematch and starting player', () => {
+  it('resets the totals for everyone in one change and keeps the players', async () => {
+    const anna = await startPhone();
+    const bo = await startPhone();
+    const code = await anna.sync.createGame('Anna', 3);
+    await bo.sync.claimSeat(code, 1, 'Bo');
+    await bo.sync.takeCommanderDamage(code, { own: 1, attacker: 0 }, 7);
+    await anna.sync.setStartingPlayer(code, 1);
+    const before = await gameWhere(bo, code, (game) => game.startingPlayer !== null);
+    expect(before).toMatchObject({ life: [40, 33, 40], round: 0, startingPlayer: { seat: 1 } });
+
+    const seen: Game[] = [];
+    const stop = bo.sync.watchGame(code, (game) => game && seen.push(game), failOnError);
+    await currentGame(bo, code);
+    await anna.sync.startRematch(code, 3);
+    await gameWhere(bo, code, (game) => game.round === 1);
+
+    expect(new Set(seen.map((game) => `${game.round}: ${game.life}`))).toEqual(
+      new Set(['0: 40,33,40', '1: 40,40,40']),
+    );
+    expect(seen.at(-1)).toMatchObject({
+      seats: before.seats,
+      commanderDamage: [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+      startingPlayer: null,
+    });
+    stop();
+
+    await bo.sync.changeLife(code, 1, -1);
+    await gameWhere(anna, code, (game) => game.life[1] === STARTING_LIFE - 1);
+  });
+
+  it('refuses a rematch from anyone but the creator', async () => {
+    const anna = await startPhone();
+    const bo = await startPhone();
+    const code = await anna.sync.createGame('Anna', 2);
+    await bo.sync.claimSeat(code, 1, 'Bo');
+    await expect(bo.sync.startRematch(code, 2)).rejects.toThrow();
+  });
+});
+
 describe('watching', () => {
   it('reports a missing game as null and an expired game as an error', async () => {
     const { sync } = await startPhone();
@@ -415,5 +473,34 @@ describe('signIn', () => {
     const [first, second] = await Promise.all([sync.signIn(), sync.signIn()]);
     expect(first).toBe(second);
     expect(await sync.signIn()).toBe(first);
+  });
+
+  it('gives the phone a new player if its old one no longer exists', async () => {
+    const { sync, auth } = await startPhone();
+    const oldId = await sync.signIn();
+    await deletePlayer(oldId);
+    expireToken(auth);
+
+    const code = await sync.createGame('Anna', 4);
+    const newId = await sync.signIn();
+    expect(newId).not.toBe(oldId);
+    expect((await currentGame({ sync }, code)).seats[0]?.id).toBe(newId);
+  });
+
+  it('keeps the player when the token cannot be renewed because the phone is offline', async () => {
+    const { sync, auth } = await startPhone();
+    const id = await sync.signIn();
+    const renewal = jest
+      .spyOn(auth.currentUser as User, 'getIdToken')
+      .mockRejectedValue(Object.assign(new Error(), { code: 'auth/network-request-failed' }));
+    expect(await sync.signIn()).toBe(id);
+    expect(renewal).toHaveBeenCalled();
+  });
+
+  it('keeps the player when only the token has expired', async () => {
+    const { sync, auth } = await startPhone();
+    const id = await sync.signIn();
+    expireToken(auth);
+    expect(await sync.signIn()).toBe(id);
   });
 });

@@ -20,6 +20,8 @@ export const exampleGame: Game = {
   seats: [{ id: OWN_ID, name: 'Anna' }, { id: 'bo', name: 'Bo' }, null, null],
   life: [40, 33, 40, 40],
   commanderDamage: noCommanderDamage(4),
+  round: 0,
+  startingPlayer: null,
 };
 
 /** Lets a test decide what the shared storage reports. */
@@ -40,6 +42,8 @@ export function createFakeSync() {
     }),
     changeLife: jest.fn().mockResolvedValue(undefined),
     takeCommanderDamage: jest.fn().mockResolvedValue(undefined),
+    startRematch: jest.fn().mockResolvedValue(undefined),
+    setStartingPlayer: jest.fn().mockResolvedValue(undefined),
     watchConnection: jest.fn((onChange) => {
       reportConnection = onChange;
       return () => {};

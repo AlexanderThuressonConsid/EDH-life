@@ -19,4 +19,8 @@ export interface Game {
   life: number[];
   /** Damage taken, by the seat that took it and then the seat whose commander dealt it. */
   commanderDamage: number[][];
+  /** Goes up by one with every rematch. */
+  round: number;
+  /** The latest random pick of who goes first. The time only tells one pick from another. */
+  startingPlayer: { seat: number; rolledAt: number } | null;
 }

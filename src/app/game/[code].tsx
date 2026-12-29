@@ -5,10 +5,13 @@ import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHeader } from '@/components/GameHeader';
+import { GameOptions } from '@/components/GameOptions';
 import { LifeGrid } from '@/components/LifeGrid';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { SeatPicker } from '@/components/SeatPicker';
+import { CREATOR_SEAT } from '@/game/constants';
 import { parsePlayerName } from '@/game/playerName';
+import { useAnnouncement } from '@/hooks/useAnnouncement';
 import { useClaimSeat } from '@/hooks/useClaimSeat';
 import { useGame } from '@/hooks/useGame';
 import { useIsOffline } from '@/hooks/useIsOffline';
@@ -21,8 +24,16 @@ export default function GameScreen() {
   const { spacing } = useAppTheme();
   const { code, name } = useLocalSearchParams<{ code: string; name?: string }>();
   const playerName = parsePlayerName(name ?? '');
-  const { state, changeLife, takeCommanderDamage, hasFailedChange, dismissFailedChange } =
-    useGame(code);
+  const {
+    state,
+    changeLife,
+    takeCommanderDamage,
+    startRematch,
+    pickStartingPlayer,
+    hasFailedChange,
+    dismissFailedChange,
+  } = useGame(code);
+  const announcement = useAnnouncement(state.status === 'playing' ? state.game : null);
   const { isClaiming, error: claimError, claimSeat } = useClaimSeat(code);
   const isOffline = useIsOffline();
   const canChooseSeat = state.status === 'notSeated' && playerName !== null;
@@ -34,8 +45,17 @@ export default function GameScreen() {
       {isOffline && <OfflineBanner />}
       {state.status === 'playing' && (
         <>
-          <GameHeader code={code} onLeave={goHome} />
+          <GameHeader code={code} onLeave={goHome}>
+            {state.ownSeat === CREATOR_SEAT && (
+              <GameOptions
+                onPickStartingPlayer={() => pickStartingPlayer(state.game)}
+                onRematch={() => startRematch(state.game)}
+              />
+            )}
+          </GameHeader>
           <LifeGrid
+            // A rematch starts afresh, without showing the reset as changes to each total.
+            key={state.game.round}
             game={state.game}
             ownSeat={state.ownSeat}
             onChangeLife={changeLife}
@@ -71,7 +91,18 @@ export default function GameScreen() {
           </Button>
         </View>
       )}
-      <Snackbar visible={hasFailedChange} onDismiss={dismissFailedChange}>
+      <Snackbar
+        visible={announcement.isVisible}
+        onDismiss={announcement.dismiss}
+        wrapperStyle={styles.snackbar}
+      >
+        {announcement.message}
+      </Snackbar>
+      <Snackbar
+        visible={hasFailedChange}
+        onDismiss={dismissFailedChange}
+        wrapperStyle={styles.snackbar}
+      >
         That change could not be saved.
       </Snackbar>
     </SafeAreaView>
@@ -81,5 +112,7 @@ export default function GameScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   message: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // Otherwise the screen's padding pushes it out over the right edge.
+  snackbar: { left: 0 },
   centered: { textAlign: 'center' },
 });
