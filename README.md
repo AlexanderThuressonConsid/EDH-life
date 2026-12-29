@@ -34,9 +34,9 @@ All 7 steps of version 1 are done. The Android app is built and works on a phone
 Firebase project `edh-life-b9c2b`, where the security rules are deployed. It is shared as an APK and
 is not published on Google Play.
 
-Choosing 2 to 6 players, claiming seats and commander damage are built, but not yet released: the
-security rules are not deployed and there is no new APK. Deploy the rules before sharing the APK. The
-previous APK keeps working, but only shows 4 seats and no commander damage.
+Choosing 2 to 6 players, claiming seats and commander damage were added on 2026-12-29. The security
+rules for them are deployed, and they are in the APK with build number 4. Older APKs keep working, but
+only show 4 seats and no commander damage.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
