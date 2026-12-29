@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "EDH-life",
+    "slug": "edh-life",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.edhlife.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#4F378B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "edhlife",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "29f3cc72-7321-4076-9ff7-e1609012edde"
+      }
+    },
+    "owner": "alexanderthuresson"
+  }
+}

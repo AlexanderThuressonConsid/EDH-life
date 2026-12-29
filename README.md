@@ -27,7 +27,48 @@ game history, statistics, more than 4 players, other formats, card lookup.
 
 ## Status
 
-Planning. There is no app code yet.
+All 7 steps of version 1 are done. The Android app is built and works on a phone, using the live
+Firebase project `edh-life-b9c2b`, where the security rules are deployed. It is shared as an APK and
+is not published on Google Play.
+
+1. Foundation: Expo, theme, linting and tests (done)
+2. Game logic: types, game codes and player names (done)
+3. Database security rules (done)
+4. Sync, using the local Firebase Emulator (done)
+5. Screens (done)
+6. Live Firebase project (done)
+7. Android build (done)
+
+## Development
+
+Requires Node.js 22.13+ or 24.3+, and Expo Go on a phone on the same network.
+The emulators also require Java 25 or later. They use a local demo project, so no Firebase
+account is needed.
+
+To play during development, run `npm run emulators` and `npm start` in separate terminals. Games
+disappear when the emulator stops. Stop it before running the emulator tests, which use the same
+ports.
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Installs dependencies |
+| `npm start` | Starts the development server; scan the QR code with the phone |
+| `npm run start:live` | Starts the development server, with the app using the live Firebase project |
+| `npm run emulators` | Starts the local Firebase Emulator for phones on the same network |
+| `npm run typecheck` | Checks types |
+| `npm run lint` | Checks code style |
+| `npm test` | Runs the app and game logic tests |
+| `npm run test:emulator` | Runs the security rules and sync tests in the local Firebase Emulator |
+
+Screens live in `src/app`, where each file is a route. Other code lives in the rest of `src`,
+and tests live in `tests`. The limits in `src/game/constants.ts` are repeated in
+`database.rules.json`, so change both together.
+
+The live project has the alias `live`. After changing and testing the security rules, deploy them
+with `npx firebase deploy --only database --project live`.
+
+The `preview` profile in `eas.json` builds an APK that can be shared directly. Each build counts
+towards the monthly free quota: `npx eas-cli build --platform android --profile preview`.
 
 ## Tech stack
 
@@ -35,6 +76,7 @@ Planning. There is no app code yet.
 | --- | --- | --- |
 | App | React Native with Expo | One codebase for Android and iOS, producing real installable apps |
 | Language | TypeScript, strict mode | Catches mistakes early, especially in shared game data |
+| Navigation | Expo Router | Expo's own navigation, where each file in `src/app` is a screen |
 | UI | React Native Paper (Material Design 3) | Ready-made, accessible components and theming, and it works in Expo Go |
 | Sync and storage | Firebase Realtime Database | Live sync and temporary game storage in one, with no server to run |
 | Identity | Firebase Anonymous Auth | Gives each phone an ID without a sign-up; the game code is the "login" |
