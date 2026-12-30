@@ -41,8 +41,8 @@ Choosing 2 to 6 players, claiming seats and commander damage were added on 2026-
 rules for them are deployed, and they are in the APK with build number 4. Older APKs keep working, but
 only show 4 seats and no commander damage.
 
-Recent changes, faded players, the random starting player and rematches are built, but not yet
-released. Deploy the security rules before sharing a new APK.
+Recent changes, faded players, the random starting player, rematches and the life ring icon were
+released on 2026-12-30, in the APK with build number 5. The security rules for them are deployed.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
