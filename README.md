@@ -47,8 +47,8 @@ only show 4 seats and no commander damage.
 Recent changes, faded players, the random starting player, rematches and the life ring icon were
 released on 2026-12-30, in the APK with build number 5. The security rules for them are deployed.
 
-The web version is built and tested on an iPhone, but not yet published. The dice and the history are
-built, but not yet released. They need no new security rules.
+The web version was published on 2026-12-31 at <https://edh-life-b9c2b.web.app>. The dice and the
+history were released the same day, on the web and in the APK with build number 6.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
