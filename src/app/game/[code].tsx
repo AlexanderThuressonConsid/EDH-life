@@ -4,6 +4,7 @@ import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHeader } from '@/components/GameHeader';
+import { GameHistory } from '@/components/GameHistory';
 import { GameOptions } from '@/components/GameOptions';
 import { LifeGrid } from '@/components/LifeGrid';
 import { OfflineBanner } from '@/components/OfflineBanner';
@@ -46,12 +47,17 @@ export default function GameScreen() {
       {state.status === 'playing' && (
         <>
           <GameHeader code={code} onLeave={goHome}>
-            {state.ownSeat === CREATOR_SEAT && (
-              <GameOptions
-                onPickStartingPlayer={() => pickStartingPlayer(state.game)}
-                onRematch={() => startRematch(state.game)}
-              />
-            )}
+            <GameHistory seats={state.game.seats} entries={state.history} />
+            <GameOptions
+              creatorActions={
+                state.ownSeat === CREATOR_SEAT
+                  ? {
+                      onPickStartingPlayer: () => pickStartingPlayer(state.game),
+                      onRematch: () => startRematch(state.game),
+                    }
+                  : undefined
+              }
+            />
           </GameHeader>
           <LifeGrid
             // A rematch starts afresh, without showing the reset as changes to each total.

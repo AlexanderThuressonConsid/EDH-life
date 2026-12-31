@@ -22,6 +22,8 @@ phone updates.
 - Recent changes to each life total are shown for a moment
 - Players who are out (0 life, or 21 damage from one commander) are faded, but can keep playing
 - The creator can pick a random starting player, and start a rematch with the same players
+- A history of changes to life and commander damage, cleared by a rematch and when the game ends
+- Any player can roll a d6 or a planechase die, shown on their own phone
 - Changes sync live to all phones
 - A player who loses connection or restarts the app can rejoin the same seat
 - Android first; keep the code iOS-compatible
@@ -30,7 +32,7 @@ phone updates.
 ### Not in version 1
 
 Possible later additions: separate totals for partner commanders, poison and other counters, user
-accounts, game history, statistics, more than 6 players, other formats, card lookup.
+accounts, history of finished games, statistics, more than 6 players, other formats, card lookup.
 
 ## Status
 
@@ -45,7 +47,8 @@ only show 4 seats and no commander damage.
 Recent changes, faded players, the random starting player, rematches and the life ring icon were
 released on 2026-12-30, in the APK with build number 5. The security rules for them are deployed.
 
-The web version is built and tested on an iPhone, but not yet published.
+The web version is built and tested on an iPhone, but not yet published. The dice and the history are
+built, but not yet released. They need no new security rules.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)

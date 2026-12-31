@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 
+import { recordChanges, type HistoryEntry } from '@/game/history';
 import { findSeat } from '@/game/seats';
 import { pickRandomSeat } from '@/game/status';
 import type { Game } from '@/game/types';
 import { forgetGame } from '@/session/savedGames';
+import { findHistory, saveHistory } from '@/session/savedHistory';
 import { useGameSync } from '@/sync/SyncProvider';
 
 type GameState =
   | { status: 'loading' }
   | { status: 'unavailable' }
   | { status: 'notSeated'; game: Game }
-  | { status: 'playing'; game: Game; ownSeat: number };
+  | { status: 'playing'; game: Game; ownSeat: number; history: HistoryEntry[] };
 
 export function useGame(code: string) {
   const sync = useGameSync();
@@ -33,18 +35,23 @@ export function useGame(code: string) {
         .catch(() => {});
     };
 
-    sync.signIn().then((playerId) => {
+    // The game can be played without its history, so a failure to read it is no obstacle.
+    const savedHistory = findHistory(code).catch(() => null);
+
+    Promise.all([sync.signIn(), savedHistory]).then(([playerId, saved]) => {
       if (!isActive) return;
+      let history = saved;
       stopWatching = sync.watchGame(
         code,
         (game) => {
           if (!game) return handleEnded();
           const ownSeat = findSeat(game, playerId);
-          setState(
-            ownSeat === null
-              ? { status: 'notSeated', game }
-              : { status: 'playing', game, ownSeat },
-          );
+          if (ownSeat === null) return setState({ status: 'notSeated', game });
+
+          const updated = recordChanges(history, game, Date.now());
+          if (updated !== history) saveHistory(code, updated).catch(() => {});
+          history = updated;
+          setState({ status: 'playing', game, ownSeat, history: updated.entries });
         },
         handleEnded,
       );

@@ -9,11 +9,13 @@ import { AttackerButton } from './AttackerButton';
 import { Badge } from './Badge';
 import { CommanderButton } from './CommanderButton';
 import { CommanderDamageBadge } from './CommanderDamageBadge';
+import { FadeOut } from './FadeOut';
 import { LifePanel } from './LifePanel';
 import { OpenSeatPanel } from './OpenSeatPanel';
 
 /** With more opponents than this, full-width panels would be too low to read. */
 const MAX_FULL_WIDTH_OPPONENTS = 3;
+const STARTING_BADGE_MS = 8000;
 
 interface LifeGridProps {
   game: Game;
@@ -34,7 +36,10 @@ export function LifeGrid({ game, ownSeat, onChangeLife, onCommanderDamage }: Lif
 
   const renderStartingBadge = (seat: number) =>
     seat === startingSeat && (
-      <Badge label="1st" accessibilityLabel={`${game.seats[seat]?.name} goes first`} />
+      // The key starts it again when another starting player is picked.
+      <FadeOut key={game.startingPlayer?.rolledAt} steadyMs={STARTING_BADGE_MS}>
+        <Badge label="1st" accessibilityLabel={`${game.seats[seat]?.name} goes first`} />
+      </FadeOut>
     );
 
   const renderOpponent = (seat: number, player: Player) => (
