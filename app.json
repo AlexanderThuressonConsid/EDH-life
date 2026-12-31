@@ -25,13 +25,20 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "EDH-life",
+      "favicon": "./assets/icon.png"
+    },
     "plugins": [
       "expo-router"
     ],
     "scheme": "edhlife",
     "platforms": [
       "android",
-      "ios"
+      "ios",
+      "web"
     ],
     "experiments": {
       "typedRoutes": true

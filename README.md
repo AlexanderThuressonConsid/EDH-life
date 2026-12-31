@@ -25,6 +25,7 @@ phone updates.
 - Changes sync live to all phones
 - A player who loses connection or restarts the app can rejoin the same seat
 - Android first; keep the code iOS-compatible
+- A web version with the same features, mainly for players with an iPhone
 
 ### Not in version 1
 
@@ -43,6 +44,8 @@ only show 4 seats and no commander damage.
 
 Recent changes, faded players, the random starting player, rematches and the life ring icon were
 released on 2026-12-30, in the APK with build number 5. The security rules for them are deployed.
+
+The web version is built and tested on an iPhone, but not yet published.
 
 1. Foundation: Expo, theme, linting and tests (done)
 2. Game logic: types, game codes and player names (done)
@@ -67,6 +70,8 @@ ports.
 | `npm install` | Installs dependencies |
 | `npm start` | Starts the development server; scan the QR code with the phone |
 | `npm run start:live` | Starts the development server, with the app using the live Firebase project |
+| `npm run web` | Starts the development server and opens the web version |
+| `npm run build:web` | Builds the web version for the live Firebase project into `dist` |
 | `npm run emulators` | Starts the local Firebase Emulator for phones on the same network |
 | `npm run typecheck` | Checks types |
 | `npm run lint` | Checks code style |
@@ -83,6 +88,11 @@ with `npx firebase deploy --only database --project live`.
 The `preview` profile in `eas.json` builds an APK that can be shared directly. Each build counts
 towards the monthly free quota: `npx eas-cli build --platform android --profile preview`.
 
+Code that must differ on the web is in files ending in `.web.ts`, next to the file for phones. The web
+page and its icons are in `public`. To try the web version on an iPhone during development, open
+`http://<the computer's address>:8081` in Safari on the same network. To publish it, run
+`npm run build:web` and then `npx firebase deploy --only hosting --project live`.
+
 ## Tech stack
 
 | Part | Choice | Why |
@@ -94,6 +104,7 @@ towards the monthly free quota: `npx eas-cli build --platform android --profile 
 | Sync and storage | Firebase Realtime Database | Live sync and temporary game storage in one, with no server to run |
 | Identity | Firebase Anonymous Auth | Gives each phone an ID without a sign-up; the game code is the "login" |
 | Firebase library | Firebase JS SDK | Works in Expo Go, so no custom native code is needed |
+| Web version | React Native for Web on Firebase Hosting | Runs the same code in a browser, free and in the same Firebase project |
 | Builds | EAS Build | Builds in the cloud, including iOS builds without owning a Mac |
 | Tests | Jest, plus the Firebase Emulator | Tests game logic and security rules without touching live data |
 
@@ -106,6 +117,8 @@ fetch the current state. The database holds only small, short-lived game session
 
 - Firebase Spark plan: 100 simultaneous connections (about 25 games with 4 players at once), 1 GB
   stored, about 10 GB downloaded per month. No payment method needed.
+- Firebase Hosting on Spark (checked 2026-12-31): 10 GB stored and 360 MB downloaded per day. The web
+  version is about 0.5 MB on the first visit. Above the limit the site is turned off, not billed.
 - Cloud Functions are not available on Spark, so the design does not depend on them.
 - EAS free plan: up to 15 Android and 15 iOS builds. Use Expo Go for daily development.
 - Store publishing is not free: Google Play and Apple both charge for developer accounts.

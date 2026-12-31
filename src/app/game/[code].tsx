@@ -1,4 +1,3 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
@@ -15,12 +14,13 @@ import { useAnnouncement } from '@/hooks/useAnnouncement';
 import { useClaimSeat } from '@/hooks/useClaimSeat';
 import { useGame } from '@/hooks/useGame';
 import { useIsOffline } from '@/hooks/useIsOffline';
+import { useKeepScreenAwake } from '@/hooks/useKeepScreenAwake';
 import { useAppTheme } from '@/theme/theme';
 
 const goHome = () => router.dismissTo('/');
 
 export default function GameScreen() {
-  useKeepAwake();
+  useKeepScreenAwake();
   const { spacing } = useAppTheme();
   const { code, name } = useLocalSearchParams<{ code: string; name?: string }>();
   const playerName = parsePlayerName(name ?? '');
