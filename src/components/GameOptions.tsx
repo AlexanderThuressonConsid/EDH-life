@@ -1,18 +1,27 @@
 import { useState } from 'react';
 import { Button, Dialog, Portal, Text } from 'react-native-paper';
 
+import type { Die } from '@/game/dice';
 import { useAppTheme } from '@/theme/theme';
 
+import optionsIcon from '../../assets/icons/options.png';
+import { DieRoll } from './DieRoll';
+import { HeaderButton } from './HeaderButton';
+
 interface GameOptionsProps {
-  onPickStartingPlayer: () => void;
-  onRematch: () => void;
+  /** The choices only the game's creator has. */
+  creatorActions?: {
+    onPickStartingPlayer: () => void;
+    onRematch: () => void;
+  };
 }
 
-/** The choices only the game's creator has. A rematch cannot be undone, so it asks first. */
-export function GameOptions({ onPickStartingPlayer, onRematch }: GameOptionsProps) {
+/** Dice are only shown on this phone. A rematch cannot be undone, so it asks first. */
+export function GameOptions({ creatorActions }: GameOptionsProps) {
   const { spacing } = useAppTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [die, setDie] = useState<Die | null>(null);
   const open = () => {
     setIsConfirming(false);
     setIsOpen(true);
@@ -25,7 +34,7 @@ export function GameOptions({ onPickStartingPlayer, onRematch }: GameOptionsProp
 
   return (
     <>
-      <Button onPress={open}>Options</Button>
+      <HeaderButton icon={optionsIcon} label="Options" onPress={open} />
       <Portal>
         <Dialog visible={isOpen} onDismiss={close}>
           <Dialog.Title>{isConfirming ? 'Start a rematch?' : 'Game options'}</Dialog.Title>
@@ -36,21 +45,37 @@ export function GameOptions({ onPickStartingPlayer, onRematch }: GameOptionsProp
               </Text>
             ) : (
               <>
-                <Button mode="contained-tonal" onPress={closeAnd(onPickStartingPlayer)}>
-                  Random starting player
+                <Button mode="contained-tonal" onPress={closeAnd(() => setDie('d6'))}>
+                  Roll a d6
                 </Button>
-                <Button mode="contained-tonal" onPress={() => setIsConfirming(true)}>
-                  Rematch
+                <Button mode="contained-tonal" onPress={closeAnd(() => setDie('planechase'))}>
+                  Roll the planechase die
                 </Button>
+                {creatorActions && (
+                  <>
+                    <Button
+                      mode="contained-tonal"
+                      onPress={closeAnd(creatorActions.onPickStartingPlayer)}
+                    >
+                      Random starting player
+                    </Button>
+                    <Button mode="contained-tonal" onPress={() => setIsConfirming(true)}>
+                      Rematch
+                    </Button>
+                  </>
+                )}
               </>
             )}
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={close}>Cancel</Button>
-            {isConfirming && <Button onPress={closeAnd(onRematch)}>Reset and start</Button>}
+            {isConfirming && creatorActions && (
+              <Button onPress={closeAnd(creatorActions.onRematch)}>Reset and start</Button>
+            )}
           </Dialog.Actions>
         </Dialog>
       </Portal>
+      {die && <DieRoll die={die} onDismiss={() => setDie(null)} />}
     </>
   );
 }

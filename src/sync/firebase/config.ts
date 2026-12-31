@@ -1,11 +1,10 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
 import { getRandomBytes } from 'expo-crypto';
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getReactNativePersistence, initializeAuth } from 'firebase/auth';
+import { connectAuthEmulator, initializeAuth } from 'firebase/auth';
 import { connectDatabaseEmulator, getDatabase } from 'firebase/database';
 
 import { createFirebaseGameSync } from './FirebaseGameSync';
+import { authPersistence, developmentHost } from './platform';
 
 // Not secret: every installed app contains these values. The security rules protect the data.
 const LIVE_PROJECT = {
@@ -29,12 +28,12 @@ const DATABASE_EMULATOR_PORT = 9000;
 const usesEmulator = __DEV__ && process.env.EXPO_PUBLIC_FIREBASE !== 'live';
 
 const app = initializeApp(usesEmulator ? EMULATOR_PROJECT : LIVE_PROJECT);
-const auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
+const auth = initializeAuth(app, { persistence: authPersistence });
 const database = getDatabase(app);
 
 if (usesEmulator) {
   // The emulators run on the same computer as the Expo development server.
-  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? '127.0.0.1';
+  const host = developmentHost ?? '127.0.0.1';
   connectAuthEmulator(auth, `http://${host}:${AUTH_EMULATOR_PORT}`, { disableWarnings: true });
   connectDatabaseEmulator(database, host, DATABASE_EMULATOR_PORT);
 }

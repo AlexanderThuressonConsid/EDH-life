@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GAME_DURATION_MS } from '@/game/constants';
 import type { GameSync } from '@/sync/GameSync';
 
+import { forgetHistory } from './savedHistory';
+
 const STORAGE_KEY = 'savedGames';
 
 interface SavedGame {
@@ -26,6 +28,7 @@ export async function saveGame(code: string): Promise<void> {
 
 export async function forgetGame(code: string): Promise<void> {
   await writeGames((await readGames()).filter((game) => game.code !== code));
+  await forgetHistory(code);
 }
 
 /** Returns the code of the most recent game that can still be active. */

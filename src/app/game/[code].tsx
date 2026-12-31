@@ -1,10 +1,10 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHeader } from '@/components/GameHeader';
+import { GameHistory } from '@/components/GameHistory';
 import { GameOptions } from '@/components/GameOptions';
 import { LifeGrid } from '@/components/LifeGrid';
 import { OfflineBanner } from '@/components/OfflineBanner';
@@ -15,12 +15,13 @@ import { useAnnouncement } from '@/hooks/useAnnouncement';
 import { useClaimSeat } from '@/hooks/useClaimSeat';
 import { useGame } from '@/hooks/useGame';
 import { useIsOffline } from '@/hooks/useIsOffline';
+import { useKeepScreenAwake } from '@/hooks/useKeepScreenAwake';
 import { useAppTheme } from '@/theme/theme';
 
 const goHome = () => router.dismissTo('/');
 
 export default function GameScreen() {
-  useKeepAwake();
+  useKeepScreenAwake();
   const { spacing } = useAppTheme();
   const { code, name } = useLocalSearchParams<{ code: string; name?: string }>();
   const playerName = parsePlayerName(name ?? '');
@@ -46,12 +47,17 @@ export default function GameScreen() {
       {state.status === 'playing' && (
         <>
           <GameHeader code={code} onLeave={goHome}>
-            {state.ownSeat === CREATOR_SEAT && (
-              <GameOptions
-                onPickStartingPlayer={() => pickStartingPlayer(state.game)}
-                onRematch={() => startRematch(state.game)}
-              />
-            )}
+            <GameHistory seats={state.game.seats} entries={state.history} />
+            <GameOptions
+              creatorActions={
+                state.ownSeat === CREATOR_SEAT
+                  ? {
+                      onPickStartingPlayer: () => pickStartingPlayer(state.game),
+                      onRematch: () => startRematch(state.game),
+                    }
+                  : undefined
+              }
+            />
           </GameHeader>
           <LifeGrid
             // A rematch starts afresh, without showing the reset as changes to each total.

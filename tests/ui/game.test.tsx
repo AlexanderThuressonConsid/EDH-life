@@ -275,6 +275,43 @@ describe('recent changes', () => {
   });
 });
 
+describe('history', () => {
+  const fresh: Game = { ...exampleGame, life: [40, 40, 40, 40] };
+  const hit: Game = {
+    ...fresh,
+    life: [33, 40, 40, 40],
+    commanderDamage: [[0, 7, 0, 0], ...noCommanderDamage(4).slice(1)],
+  };
+
+  it('lists life and commander damage, and is cleared by a rematch', async () => {
+    const { reportGame } = await openGame(fresh);
+    await userEvent.press(button('History'));
+    expect(screen.getByText('No changes yet.')).toBeOnTheScreen();
+
+    await act(async () => reportGame(hit));
+    expect(screen.getByText('−7 → 33')).toBeOnTheScreen();
+    expect(screen.getByText(/7 from Bo$/)).toBeOnTheScreen();
+
+    await act(async () => reportGame({ ...fresh, round: 1 }));
+    expect(screen.getByText('No changes yet.')).toBeOnTheScreen();
+  });
+
+  it('is still there after a restart, but not after the game has ended', async () => {
+    const first = await openGame(fresh);
+    await act(async () => first.reportGame(hit));
+    await act(async () => first.reportGame({ ...hit, life: [33, 45, 40, 40] }));
+    await screen.unmount();
+
+    const { reportError } = await openGame({ ...hit, life: [33, 45, 40, 40] });
+    await userEvent.press(button('History'));
+    expect(screen.getByText('−7 → 33')).toBeOnTheScreen();
+    expect(screen.getByText('+5 → 45')).toBeOnTheScreen();
+
+    await act(async () => reportError());
+    await waitFor(async () => expect(await AsyncStorage.getItem('history:ABC234')).toBeNull());
+  });
+});
+
 describe('players who are out', () => {
   it('fades their panel but still lets their life be changed', async () => {
     const { sync } = await openGame({ ...exampleGame, life: [40, 0, 40, 40] });
@@ -306,11 +343,60 @@ describe('game options', () => {
   it('shows everyone who goes first', async () => {
     const fresh: Game = { ...exampleGame, life: [40, 40, 40, 40] };
     const { reportGame } = await openGame(fresh, 'bo');
-    expect(screen.queryByRole('button', { name: 'Options' })).toBeNull();
-
     await act(async () => reportGame({ ...fresh, startingPlayer: { seat: 0, rolledAt: 1 } }));
     expect(screen.getByLabelText('Anna goes first')).toBeOnTheScreen();
     expect(screen.getByText('Anna goes first.')).toBeOnTheScreen();
+  });
+
+  it('fades out who goes first after a while, and shows it again for a new pick', async () => {
+    jest.useFakeTimers();
+    try {
+      const fresh: Game = { ...exampleGame, life: [40, 40, 40, 40] };
+      const { reportGame } = await openGame({ ...fresh, startingPlayer: { seat: 0, rolledAt: 1 } });
+      await act(async () => jest.advanceTimersByTime(8000));
+      expect(screen.getByText('1st')).toBeOnTheScreen();
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(screen.queryByText('1st')).toBeNull();
+
+      await act(async () => reportGame({ ...fresh, startingPlayer: { seat: 0, rolledAt: 2 } }));
+      expect(screen.getByText('1st')).toBeOnTheScreen();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('gives the other players only the dice', async () => {
+    await openGame(exampleGame, 'bo');
+    await userEvent.press(button('Options'));
+    expect(button('Roll a d6')).toBeOnTheScreen();
+    expect(button('Roll the planechase die')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Random starting player' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rematch' })).toBeNull();
+  });
+
+  it.each([
+    ['Roll a d6', 0.5, 'Rolled 4'],
+    ['Roll the planechase die', 0, 'Planeswalk'],
+    ['Roll the planechase die', 0.2, 'Chaos'],
+    ['Roll the planechase die', 0.9, 'Blank: nothing happens'],
+  ])('%s: shows the result once it lands, until tapped', async (option, random, result) => {
+    jest.useFakeTimers();
+    const randomMock = jest.spyOn(Math, 'random').mockReturnValue(random);
+    try {
+      await openGame();
+      await fireEvent.press(button('Options'));
+      await fireEvent.press(button(option));
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(screen.queryByText(result)).toBeNull();
+      await act(async () => jest.advanceTimersByTime(200));
+      expect(screen.getByText(result)).toBeOnTheScreen();
+
+      await fireEvent.press(button('Remove the die'));
+      expect(screen.queryByText(result)).toBeNull();
+    } finally {
+      randomMock.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   it('tells the creator when a rematch could not be started', async () => {

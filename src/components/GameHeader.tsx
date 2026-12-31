@@ -1,8 +1,11 @@
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
 import { formatGameCode } from '@/game/code';
+
+import homeIcon from '../../assets/icons/home.png';
+import { HeaderButton } from './HeaderButton';
 
 interface GameHeaderProps {
   code: string;
@@ -22,7 +25,7 @@ export function GameHeader({ code, onLeave, children }: PropsWithChildren<GameHe
       </Text>
       <View style={styles.actions}>
         {children}
-        <Button onPress={onLeave}>Home</Button>
+        <HeaderButton icon={homeIcon} label="Home" onPress={onLeave} />
       </View>
     </View>
   );
